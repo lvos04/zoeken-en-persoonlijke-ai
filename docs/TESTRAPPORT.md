@@ -531,3 +531,9 @@ Mutatieproef, elke controle tijdelijk uitgeschakeld (privé-album als `source`, 
 adrescontrole in de adapter, geen headerpatroon voor de sleutel, vergrendelde foto's niet gefilterd, sleutel in de
 log, logs zonder redactie, logs niet per regel, sleutel blijft na intrekken, pad in de witte lijst): 10 van 10 laten
 de bijbehorende test falen. NIET GEVALIDEERD: echte Immich met een API-sleutel van de gebruiker; miniaturen via de Hub.
+
+Herstel na review (R-VEILIG-1): logs worden nu ruimer geredigeerd (`redact_log_text`): ook kale tokens en waarden na
+`key`, `session`, `cookie`, `sid`, `sig` en `auth`. De drie reviewregels (`?key=` van een Immich-deellink in een
+proxylog, `OPENAI_KEY=sk-…`, `Cookie: immich_session=…`) faalden eerst (`3 failed`) en zijn nu groen; unittests
+dekken ook `api_key <waarde>`, `auth=`, `sig=` en `sid=` en controleren dat gewone documenten ("author:", "design:")
+niet ruimer gemaskeerd worden. Mutatie M11 (logs weer met de documentredactie) laat de reviewtest falen.

@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from search_ai.config import Settings
-from search_ai.redact import redact_document_text
+from search_ai.redact import redact_document_text, redact_log_text
 from search_ai.search.ingest import ADAPTERS, STATUS_TEXT, Candidate, Skipped, chunk_lines, chunk_text
 from search_ai.search.ingest.files import FilesAdapter
 from search_ai.search.models import SOURCE_KINDS
@@ -190,3 +190,26 @@ def test_redaction_masks_auth_schemes_short_password_keys_and_github_tokens(raw:
 def test_redaction_does_not_mask_words_that_merely_contain_pass() -> None:
     plain = "De passage over de compass: zie bypass en passend werk."
     assert redact_document_text(plain) == plain
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "GET /api/shared-links/me?key=Ab12Cd34Ef56Gh78Ij90Kl12Mn34Op56 HTTP/1.1",  # gitleaks:allow - synthetisch
+        "OPENAI_KEY=sk-proj-Ab12Cd34Ef56Gh78Ij90Kl12Mn34",  # gitleaks:allow - synthetisch
+        "Cookie: immich_session=Ab12Cd34Ef56Gh78Ij90Kl12Mn34Op56",  # gitleaks:allow - synthetisch
+        "api_key Kort9Geheim",  # gitleaks:allow - synthetisch
+        "GET /x?auth=Kort9Geheim&n=1",  # gitleaks:allow - synthetisch
+        "GET /x?sig=Kort9Geheim",  # gitleaks:allow - synthetisch
+        "set-cookie: sid=Kort9Geheim; Path=/",  # gitleaks:allow - synthetisch
+    ],
+)
+def test_log_redaction_masks_tokens_without_secret_keyword(line: str) -> None:
+    out = redact_log_text("2026-11-28T10:00:01Z INFO " + line)
+    assert "Ab12Cd34Ef56Gh78" not in out and "Kort9Geheim" not in out, out
+    assert out.startswith("2026-11-28T10:00:01Z INFO ")
+
+
+def test_document_redaction_keeps_ordinary_words_that_log_redaction_would_hit() -> None:
+    plain = "author: Jan\ndesign: modern\nsession: ochtend\nmonkey=aap\n"
+    assert redact_document_text(plain) == plain  # alleen logs krijgen de ruimere regels

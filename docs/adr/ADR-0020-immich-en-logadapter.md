@@ -71,7 +71,10 @@ punt 4); EX43 eist dat een kijker een privé-album van een ander niet vindt en d
 8. **Miniaturen** horen niet in de index. `GET /search/v1/documents/{id}/thumbnail` geeft `501
    capability_unavailable` (`search.thumbnail`): de Hub toont miniaturen via zijn eigen koppeling met Immich.
 9. **Logadapter:** `logs` gebruikt de bestandenadapter (zelfde padregels, `openat` met `O_NOFOLLOW` en de
-   `/proc/self/fd`-controle uit ADR-0018) en dezelfde verplichte redactie (`redact_document_text`). De runner snijdt
+   `/proc/self/fd`-controle uit ADR-0018) en de verplichte redactie, voor logs ruimer (`redact_log_text`): bovenop `redact_document_text` ook elke
+   lange, willekeurig ogende reeks (`TOKENISH_PATTERN`, ook een UUID) en waarden na sleutelwoorden als `key`, `session`,
+   `cookie`, `sid`, `sig` en `auth` (zoals `?key=…`, `OPENAI_KEY=sk-…`, `Cookie: immich_session=…`). Gewone documenten
+   houden de smallere redactie, zodat woorden als "author:" of "design:" vindbaar blijven. De runner snijdt
    logs per regel (`chunk_lines`): hele regels tot `ingest_chunk_chars`, zonder overlap; alleen een te lange regel
    wordt gesneden. Een logregel is uitsluitend tekst: niets in een log wordt geïnterpreteerd of uitgevoerd, en er gaat
    geen loginhoud naar de Hub.

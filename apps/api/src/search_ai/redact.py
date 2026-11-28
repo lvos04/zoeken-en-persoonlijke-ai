@@ -43,6 +43,20 @@ def redact_document_text(value: str) -> str:
     return ASSIGNMENT_PATTERN.sub(lambda m: m.group(1) + MASK, value)
 
 
+# Logs (ADR-0020): geen proza, dus ruimer maskeren; valse treffers kosten alleen wat vindbaarheid.
+LOG_ASSIGNMENT_PATTERN = re.compile(
+    r"(?i)(\b[\w.-]*(?:key|session|cookie|sid|sig|auth)[\w.-]*[\"']?(?:\s*[:=]\s*|\s+(?=[^\s,;&]*\d)))"
+    r"(\"[^\"\n]*\"|'[^'\n]*'|[^\s,;&]+)"
+)
+
+
+def redact_log_text(value: str) -> str:
+    """Als ``redact_document_text`` plus kale tokens en sleutelwoorden als key, session, cookie, sig en auth."""
+    value = redact_document_text(value)
+    value = LOG_ASSIGNMENT_PATTERN.sub(lambda m: m.group(1) + MASK, value)
+    return TOKENISH_PATTERN.sub(MASK, value)
+
+
 def looks_like_secret(value: str) -> bool:
     """Heuristiek voor vrije tekstvelden: weiger invoer die op een token, sleutel of JWT lijkt."""
     if BEARER_PATTERN.search(value) or JWT_PATTERN.search(value):

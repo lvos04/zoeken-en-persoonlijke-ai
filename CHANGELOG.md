@@ -18,7 +18,8 @@
   of een lange `Retry-After` mislukt de run met een leesbare reden zonder iets te verwijderen; bij 429 wacht de
   adapter nooit korter dan `Retry-After`. Miniaturen staan niet in de index: `GET /search/v1/documents/{id}/thumbnail`
   geeft `501` (de Hub toont ze via Immich). Logbestanden gaan via de bestandenadapter, met fragmenten per hele regel
-  en verplichte redactie van geheimen; een logregel wordt alleen als tekst opgeslagen. Jellyfin geeft nog `501`.
+  en verplichte, voor logs ruimere redactie van geheimen (ook kale tokens, `?key=`, sessiecookies); een logregel
+  wordt alleen als tekst opgeslagen. Jellyfin geeft nog `501`.
 
 ## 0.1.1 — 2026-11-26
 

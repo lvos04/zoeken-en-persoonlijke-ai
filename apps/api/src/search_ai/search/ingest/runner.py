@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from ... import audit
 from ...config import Settings
-from ...redact import redact_document_text
+from ...redact import redact_document_text, redact_log_text
 from ...security.auth import Principal
 from ...timeutil import utcnow
 from .. import service
@@ -174,7 +174,8 @@ def _index_one(
     session.flush()
     if item.text is None:
         return
-    clean = redact_document_text(item.text)  # vóórdat er tekst in chunk komt
+    redact = redact_log_text if src.kind == "logs" else redact_document_text  # logs: ook kale tokens
+    clean = redact(item.text)  # vóórdat er tekst in chunk komt
     pieces = (
         chunk_lines(
             clean, settings.ingest_chunk_chars
