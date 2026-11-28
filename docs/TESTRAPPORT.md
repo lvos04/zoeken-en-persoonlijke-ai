@@ -486,3 +486,9 @@ verwijderde bron verwijdert de embeddings en laat de originelen byte-gelijk (sha
 Elke beveiliging is tegengetest: met de controle tijdelijk uitgeschakeld (redactie, toestemming per batch,
 rijvergrendeling, namen alleen voor de eigenaar, alleen-lezen, `check_real` en `O_NOFOLLOW`) faalt de bijbehorende
 test. NIET GEVALIDEERD (echte NAS): echte alleen-lezen datasets (D02) en doorlooptijd op echte hoeveelheden.
+
+Herstel na review (R-VEILIG-1 tot en met 3): een tussenliggende map die direct na `check_real` door een symlink naar
+buiten de leeswortel wordt vervangen, wordt niet gelezen (`Skipped("symlink")`), ook niet onder een racende wissel
+(3000 pogingen, geen tekst van buiten). Zonder het openen per segment faalden beide tests. De redactie maskeert nu
+ook `Authorization: Basic …` met schema, `DB_PASS=`, `pass:`, `pwd=` en GitHub-tokens; woorden als "compass" en
+"passage" blijven staan.

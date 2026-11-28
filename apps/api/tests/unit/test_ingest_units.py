@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
+import threading
 from pathlib import Path
 
 import pytest
 
 from search_ai.config import Settings
 from search_ai.redact import redact_document_text
-from search_ai.search.ingest import ADAPTERS, STATUS_TEXT, Skipped, chunk_text
+from search_ai.search.ingest import ADAPTERS, STATUS_TEXT, Candidate, Skipped, chunk_text
 from search_ai.search.ingest.files import FilesAdapter
 from search_ai.search.models import SOURCE_KINDS
 from search_ai.search.paths import PathGuard
@@ -85,3 +87,96 @@ def test_load_refuses_a_file_swapped_for_a_symlink(tmp_path: Path) -> None:
     with pytest.raises(Skipped) as exc:
         adapter.load(cand, read_content=True)
     assert exc.value.reason == "symlink"
+
+
+def _swap_dir_after_check(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[FilesAdapter, Candidate]:
+    """Map ``sub`` wordt direct na check_real vervangen door een symlink naar een map buiten de leeswortel."""
+    root = tmp_path / "bronnen"
+    base = root / "a"
+    (base / "sub").mkdir(parents=True)
+    (base / "sub" / "doc.txt").write_text("binnen", encoding="utf-8")
+    outside = tmp_path / "buiten"
+    outside.mkdir()
+    (outside / "doc.txt").write_text("BUITEN-DE-LEESWORTEL", encoding="utf-8")
+    guard = PathGuard((str(root),), (str(base),))
+    adapter = FilesAdapter(guard, Settings(read_roots=(str(root),), require_readonly_mounts=False))
+    cand = next(adapter.candidates())
+    real_check = PathGuard.check_real
+
+    def check_then_swap(self: PathGuard, path: str) -> tuple[bool, str]:
+        result = real_check(self, path)
+        (base / "sub").rename(base / "weg")
+        os.symlink(outside, base / "sub")
+        return result
+
+    monkeypatch.setattr(PathGuard, "check_real", check_then_swap)
+    return adapter, cand
+
+
+def test_load_refuses_a_parent_dir_swapped_for_a_symlink_after_the_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    adapter, cand = _swap_dir_after_check(tmp_path, monkeypatch)
+    with pytest.raises(Skipped) as exc:
+        adapter.load(cand, read_content=True)
+    assert exc.value.reason == "symlink"
+
+
+def test_load_never_reads_outside_the_root_under_a_racing_swap(tmp_path: Path) -> None:
+    root = tmp_path / "bronnen"
+    base = root / "a"
+    (base / "sub").mkdir(parents=True)
+    (base / "sub" / "doc.txt").write_text("binnen", encoding="utf-8")
+    outside = tmp_path / "buiten"
+    outside.mkdir()
+    (outside / "doc.txt").write_text("BUITEN-DE-LEESWORTEL", encoding="utf-8")
+    guard = PathGuard((str(root),), (str(base),))
+    adapter = FilesAdapter(guard, Settings(read_roots=(str(root),), require_readonly_mounts=False))
+    cand = next(adapter.candidates())
+    stop = threading.Event()
+
+    def swapper() -> None:
+        real, link = base / "echt", base / "sub"
+        (base / "sub").rename(real)
+        while not stop.is_set():
+            os.symlink(outside, link)
+            os.unlink(link)
+            os.rename(real, link)
+            os.rename(link, real)
+
+    t = threading.Thread(target=swapper, daemon=True)
+    t.start()
+    texts = []
+    try:
+        for _ in range(3000):
+            with contextlib.suppress(Skipped):
+                texts.append(adapter.load(cand, read_content=True).text)
+    finally:
+        stop.set()
+        t.join()
+    assert "BUITEN-DE-LEESWORTEL" not in texts
+
+
+@pytest.mark.parametrize(
+    ("raw", "secret"),
+    [
+        ("Authorization: Basic dXNlcjpwYXNz", "dXNlcjpwYXNz"),
+        ("Authorization: Bearer abc.def-ghi", "abc.def-ghi"),
+        ("authorization=Digest username=x", "username=x"),
+        ("DB_PASS=hunter2", "hunter2"),
+        ("pass: hunter2", "hunter2"),
+        ("pass=hunter2", "hunter2"),
+        ("pwd=abc123", "abc123"),
+        ("token ghp_" + "A1b2C3d4E5" * 3 + "abcdef", "ghp_"),
+        ("github_pat_11ABCDEFG0123456789_abcdefghijklmnop", "github_pat_"),
+    ],
+)
+def test_redaction_masks_auth_schemes_short_password_keys_and_github_tokens(raw: str, secret: str) -> None:
+    out = redact_document_text("voor " + raw + " na")
+    assert secret not in out and "***" in out and out.startswith("voor ")
+    assert "Basic" not in out and "Bearer abc" not in out
+
+
+def test_redaction_does_not_mask_words_that_merely_contain_pass() -> None:
+    plain = "De passage over de compass: zie bypass en passend werk."
+    assert redact_document_text(plain) == plain

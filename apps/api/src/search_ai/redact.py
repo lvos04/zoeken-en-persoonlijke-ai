@@ -18,9 +18,12 @@ MASK = "***"
 
 # Ingest (B07-002): toewijzingen als ``password=…``, ``api_key: …`` of ``"wachtwoord": "…"`` in vrije tekst.
 ASSIGNMENT_PATTERN = re.compile(
-    r"(?i)(\b[\w.-]*(?:secret|token|passw|passphrase|wachtwoord|credential|api[_-]?key|private[_-]?key|"
-    r"authorization)[\w.-]*[\"']?\s*[:=]\s*)(\"[^\"\n]*\"|'[^'\n]*'|[^\s,;]+)"
+    r"(?i)(\b(?:[\w.-]*(?:secret|token|passw|passphrase|wachtwoord|credential|api[_-]?key|private[_-]?key|"
+    r"authorization)[\w.-]*|(?:[\w.-]*[_.-])?(?:pass|pwd))[\"']?\s*[:=]\s*)"
+    # een schema (Basic, Bearer, ...) hoort bij het geheim: anders blijft bij "Authorization: Basic x" de x staan
+    r"((?:(?:basic|bearer|digest|negotiate|token)\s+)?(?:\"[^\"\n]*\"|'[^'\n]*'|[^\s,;]+))"
 )
+GITHUB_TOKEN_PATTERN = re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})")
 PEM_PATTERN = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)", re.DOTALL)
 URL_CREDENTIALS_PATTERN = re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://[^\s/:@]+:)[^\s/@]+@")
 
@@ -36,6 +39,7 @@ def redact_document_text(value: str) -> str:
     value = PEM_PATTERN.sub(MASK, value)
     value = redact_text(value)
     value = URL_CREDENTIALS_PATTERN.sub(r"\1" + MASK + "@", value)
+    value = GITHUB_TOKEN_PATTERN.sub(MASK, value)
     return ASSIGNMENT_PATTERN.sub(lambda m: m.group(1) + MASK, value)
 
 

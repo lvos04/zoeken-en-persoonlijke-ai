@@ -17,14 +17,19 @@ alleen-lezen bronnen en een indexstatus met de laatste run en de mislukte bestan
    (S-P5-11, S-P5-12).
 2. **Bestandenadapter** vindt bestanden alleen met `PathGuard` en `iter_candidates` (geen symlinks, vaste
    uitsluitingen, echte pad opnieuw gecontroleerd). Vlak vóór het lezen controleert hij het pad nogmaals
-   (`check_real`) en opent hij met `O_NOFOLLOW`; een intussen door een symlink vervangen bestand wordt niet gelezen.
+   (`check_real`) en opent hij het map voor map vanaf de leeswortel (`openat` met `O_NOFOLLOW`, mappen met
+   `O_DIRECTORY`); daarna moet het echte pad van de fd (`/proc/self/fd`) binnen het bronpad liggen. Een bestand of
+   tussenliggende map die intussen door een symlink is vervangen, wordt niet gelezen (geen race tussen controle en
+   openen; review R-VEILIG-1).
    Overgeslagen met een reden: `binair` (NUL-byte in de eerste 8 KiB), `geen_tekst` (geen UTF-8), `te_groot`
    (`ingest_max_file_bytes`, standaard 5 MiB), `symlink`, `uitgesloten`, `geen_gewoon_bestand`, `onleesbaar`.
    Vóór de eerste batch moet elk bronpad een echte map zijn en, met `require_readonly_mounts` (standaard aan), een
    alleen-lezen koppeling; anders faalt de run (`bron_niet_bereikbaar`, `niet_alleen_lezen`) zonder iets te lezen of
    te verwijderen. De adapter schrijft nooit in de bron.
 3. **Redactie** (`redact.redact_document_text`) vóórdat tekst in `chunk` komt: toewijzingen als `password=…`,
-   `api_key: …`, `"wachtwoord": "…"`, `Bearer …`, JWT's, private-key-blokken en wachtwoorden in URL's worden `***`.
+   `api_key: …`, `"wachtwoord": "…"`, `DB_PASS=…`, `pass: …`, `pwd=…`, `Authorization: Basic …` (schema en waarde),
+   `Bearer …`, JWT's, GitHub-tokens (`ghp_…`, `github_pat_…`), private-key-blokken en wachtwoorden in URL's worden
+   `***`. Redactie blijft heuristisch; `.env`, sleutelbestanden en `.ssh` worden al niet gelezen.
 4. **Scopes:** alleen met `content.read` wordt inhoud gelezen en gesneden; met alleen `metadata.read` ontstaan
    documentverwijzingen (naam, grootte, tijd) zonder fragmenten. Embeddings maakt de ingest niet (geen lokaal model,
    BG-06 open).
@@ -65,8 +70,6 @@ alleen-lezen bronnen en een indexstatus met de laatste run en de mislukte bestan
 ## Grenzen (bewust)
 - Elke workerronde loopt de mappen opnieuw af tot het hervatpunt (alleen `lstat`, geen inhoud). Bij zeer grote shares
   kost dat per ronde extra tijd; opwaarderen naar een opgeslagen lijst per run als metingen op de NAS dat nodig maken.
-- `O_NOFOLLOW` beschermt het laatste padonderdeel; een map die tussen controle en openen door een symlink wordt
-  vervangen, valt onder dezelfde grens als in ADR-0010 (alleen-lezen koppeling, controle bij kiezen en bij lezen).
 - Discover (`search.ingest`) en de statuspagina melden de ingest nog niet; dat is stap S-P5-24.
 - Doorlooptijd op echte hoeveelheden en echte alleen-lezen datasets op de NAS: NIET GEVALIDEERD (echte NAS, D02).
 
