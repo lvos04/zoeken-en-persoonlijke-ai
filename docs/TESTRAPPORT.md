@@ -470,3 +470,19 @@ van `sha256:a86a65aa463a71f2694fb09f0a89072a5127db2976cfeccca096f3bf86c397d0` na
 acceptatie; status en validatie in EVIDENCE blijven gelijk. Meetuitvoer, exitcodes, slotregels en bytevergelijking
 staan in de lokale ketenmap `KLEIN-104` (`meting/`, `overname-gelijkheid.json`, `commando-log.jsonl`); de volledige
 controle- en CI-uitkomst staat in `RAPPORT-A-BOUW.md` in die map. Echte NAS en echte accounts niet benaderd.
+
+## S-P5-10 — ingest: adapterlaag en bestandenadapter (2026-11-28, ADR-0018)
+
+Sim-getest op tijdelijke mappen en een lokale PostgreSQL met pgvector (`test_b07_002_ingest_files.py`, 11 tests;
+`test_ingest_units.py`, 13 tests). Gedekt: drie bestanden geven documenten en fragmenten, een tweede run is
+incrementeel (ongewijzigd niet opnieuw gelezen, gewijzigd krijgt nieuwe fragmenten, verwijderd verdwijnt); symlinks
+en een niet gekozen share worden nooit gelezen of aan de Hub gemeld; geen toestemming, gepauzeerde bron of soort
+zonder adapter geeft 409 of 501 zonder run; intrekken tijdens een run en toestemming die tussen batches verdwijnt
+laten geen fragmenten achter; geheimen worden vóór de fragmenten gemaskeerd; binaire, te grote en niet-UTF-8
+bestanden worden met reden overgeslagen (namen alleen voor de eigenaar); een niet alleen-lezen koppeling laat de run
+falen zonder te lezen; alleen `metadata.read` geeft geen inhoud; twee gelijktijdige verzoeken geven één run; een
+verwijderde bron verwijdert de embeddings en laat de originelen byte-gelijk (sha256 en mtime).
+
+Elke beveiliging is tegengetest: met de controle tijdelijk uitgeschakeld (redactie, toestemming per batch,
+rijvergrendeling, namen alleen voor de eigenaar, alleen-lezen, `check_real` en `O_NOFOLLOW`) faalt de bijbehorende
+test. NIET GEVALIDEERD (echte NAS): echte alleen-lezen datasets (D02) en doorlooptijd op echte hoeveelheden.
