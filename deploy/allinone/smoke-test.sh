@@ -169,6 +169,14 @@ raise SystemExit(1 if z else 0)
 # markering in de echte database (service_state) om dataverlies na herstart/nieuwe container te zien
 MARKER="rooktest-$$-$RANDOM"
 marker_set() { sql "$1" -c "INSERT INTO service_state (key, value, updated_at) VALUES ('rooktest', '{\"m\": \"$MARKER\"}', now())" >/dev/null; }
+# querierol (migratie 0004, I14-14-03): bestaat, geen superuser/BYPASSRLS, lid van geen rol, RLS aan op de 4 tabellen;
+# als die rol ziet hij zonder sessievariabelen niets en mag hij de zoekgeschiedenis niet lezen
+query_role_ok() {
+  [ "$(sql "$1" -c "SELECT r.rolsuper::text || r.rolbypassrls::text || (SELECT count(*) FROM pg_auth_members m WHERE m.member = r.oid) FROM pg_roles r WHERE r.rolname = 'search_ai_query'")" = falsefalse0 ] &&
+    [ "$(sql "$1" -c "SELECT count(*) FROM pg_class WHERE relrowsecurity AND relname IN ('document_ref', 'chunk', 'embedding', 'transcript_ref')")" = 4 ] &&
+    [ "$(docker exec -u 568 "$1" psql -h /tmp/search-ai-pg -U search_ai_query -d search_ai -tAc 'SELECT count(*) FROM document_ref')" = 0 ] &&
+    ! docker exec -u 568 "$1" psql -h /tmp/search-ai-pg -U search_ai_query -d search_ai -tAc 'SELECT 1 FROM search_query' >/dev/null 2>&1
+}
 marker_ok() { [ "$(sql "$1" -c "SELECT value->>'m' FROM service_state WHERE key = 'rooktest'")" = "$MARKER" ]; }
 
 run() { # naam, datamap, extra args (geen --security-opt: dat kan het TrueNAS-formulier ook niet)
@@ -198,6 +206,7 @@ check "pgvector 0.8.7 in de ingebouwde database" \
 check "pgvector werkt echt (HNSW-index, KNN via de index, vector_dims)" "pgvector_works $NAME"
 check "migraties op de nieuwste revisie (samengestelde bron-sleutels aanwezig)" \
   "[ \"\$(sql $NAME -c \"SELECT count(*) FROM pg_constraint WHERE conname = 'fk_embedding_chunk_id_chunk' AND array_length(conkey, 1) = 2\")\" = 1 ]"
+check "querierol met rijbeveiliging na de eerste start (geen superuser, niets zonder context)" "query_role_ok $NAME"
 check "statuspagina toont 'niet gekoppeld'" "http_has / 'niet gekoppeld'"
 check "statuspagina in Peil 1.1.1 (sjabloon uit de image, sha256 gecontroleerd)" "http_has / 'Peil statuspagina.css 1.1.1'"
 check "koppelformulier met verplicht vingerafdrukveld (contract 1.3 §3.7)" "http_has / 'name=\"hub_vingerafdruk\" required'"
@@ -258,6 +267,7 @@ check "nieuwe container healthy" "wait_healthy $NAME"
 check "databasegegevens behouden in een nieuwe container" "marker_ok $NAME"
 check "vault.key ongewijzigd in een nieuwe container" "[ -n '$SUM1' ] && [ \"\$(disk_sum root/secrets/vault.key)\" = '$SUM1' ]"
 check "geen nieuwe database aangemaakt (geen 'eerste start' in de log)" "! log_has $NAME 'eerste start: database aanmaken'"
+check "querierol met rijbeveiliging ook in de nieuwe container" "query_role_ok $NAME"
 docker rm -f "$NAME" >/dev/null
 
 echo "== 4. start direct als 568 op een 568-map"

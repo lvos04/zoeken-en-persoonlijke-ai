@@ -22,6 +22,7 @@ import httpx
 import pytest
 from sqlalchemy import create_engine, text
 
+QUERY_PW = "zoek-test-querierol"  # synthetische testwaarde voor de querierol, geen geheim
 ADMIN_DB_URL = os.environ.get("SEARCH_AI_TEST_ADMIN_URL", "postgresql+psycopg://postgres@127.0.0.1:5432/postgres")
 E2E_DB = "zoek_test_e2e"
 HERE = Path(__file__).resolve().parent
@@ -163,6 +164,7 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Stack]:
         "HUB_URL": hub_url,
         "HUB_ENROLLMENT_TOKEN": enroll_token,
         "HUB_KEY_FINGERPRINT": fingerprint,
+        "SEARCH_AI_QUERY_ROLE_PASSWORD": QUERY_PW,
     }
     subprocess.run(
         [sys.executable, "-m", "search_ai", "migrate"],
@@ -170,6 +172,18 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Stack]:
         check=True,
         capture_output=True,
     )
+    # querierol (migratie 0004): de lokale ontwikkel-PostgreSQL eist een wachtwoord; synthetische testwaarde
+    eng = create_engine(ADMIN_DB_URL, isolation_level="AUTOCOMMIT")
+    with eng.connect() as c:
+        c.execute(
+            text(
+                c.execute(
+                    text("SELECT format('ALTER ROLE %I PASSWORD %L', CAST(:r AS text), CAST(:pw AS text))"),
+                    {"r": E2E_DB + "_query", "pw": QUERY_PW},
+                ).scalar_one()
+            )
+        )
+    eng.dispose()
     st = Stack(
         api=api_url, hub=hub_url, db_url=db_url, shares=shares, data=data, fingerprint=fingerprint, hub_proc=hub_proc
     )

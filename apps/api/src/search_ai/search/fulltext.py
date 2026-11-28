@@ -21,7 +21,7 @@ from ..errors import ApiError
 from ..pagination import decode_int_cursor, encode_cursor
 from ..security.auth import Principal
 from ..timeutil import iso, utcnow
-from . import acl
+from . import acl, rls
 from .ingest import STATUS_TEXT as INGEST_STATUS
 from .models import Chunk, DocumentRef, IndexSource, SearchQuery
 from .retention import keep_days
@@ -82,10 +82,12 @@ def search(
     # tijdlimiet (B07 §3) alleen voor deze transactie; een te zware zoekvraag geeft 503, nooit een half antwoord
     session.execute(text("SELECT set_config('statement_timeout', :ms, true)"), {"ms": str(int(statement_timeout_ms))})
     try:
-        rows = session.execute(stmt.order_by(score.desc(), Chunk.id).offset(offset).limit(limit + 1)).all()
-        readable_count = int(
-            session.scalar(select(func.count()).select_from(acl.readable_sources(principal).subquery())) or 0
-        )
+        # dubbel slot: de WHERE hierboven én de rijbeveiliging van de querierol (I14-14-03)
+        with rls.as_query_role(session, principal, statement_timeout_ms) as conn:
+            rows = conn.execute(stmt.order_by(score.desc(), Chunk.id).offset(offset).limit(limit + 1)).all()
+            readable_count = int(
+                conn.scalar(select(func.count()).select_from(acl.readable_sources(principal).subquery())) or 0
+            )
     except OperationalError as exc:
         session.rollback()
         if isinstance(exc.orig, QueryCanceled):

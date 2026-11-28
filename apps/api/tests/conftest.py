@@ -33,6 +33,25 @@ HUB_URL = "http://hub.test:30400"
 HUB_HOST = "hub.test"
 
 
+# De lokale ontwikkel-PostgreSQL eist voor andere rollen dan postgres een wachtwoord (scram); de image en de CI niet.
+# Synthetische testwaarde voor de querierol (migratie 0004), geen geheim.
+TEST_QUERY_ROLE_PASSWORD = "zoek-test-querierol"
+os.environ.setdefault("SEARCH_AI_QUERY_ROLE_PASSWORD", TEST_QUERY_ROLE_PASSWORD)
+
+
+def set_query_role_password(url: str) -> None:
+    """Geef de querierol van deze testdatabase het testwachtwoord (alleen nodig buiten de image)."""
+    name = url.rsplit("/", 1)[1]
+    eng = create_engine(ADMIN_DB_URL, isolation_level="AUTOCOMMIT")
+    with eng.connect() as c:
+        stmt = c.execute(
+            text("SELECT format('ALTER ROLE %I PASSWORD %L', CAST(:r AS text), CAST(:pw AS text))"),
+            {"r": name + "_query", "pw": os.environ["SEARCH_AI_QUERY_ROLE_PASSWORD"]},
+        ).scalar_one()
+        c.execute(text(stmt))
+    eng.dispose()
+
+
 def recreate_database(name: str) -> str:
     eng = create_engine(ADMIN_DB_URL, isolation_level="AUTOCOMMIT")
     with eng.connect() as c:
@@ -189,6 +208,7 @@ def database_url() -> Iterator[str]:
     from search_ai.migrations import upgrade
 
     upgrade(Settings(database_url=url))
+    set_query_role_password(url)
     yield url
 
 
