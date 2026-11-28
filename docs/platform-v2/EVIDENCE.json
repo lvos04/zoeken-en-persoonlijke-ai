@@ -152,12 +152,12 @@
  {
   "id": "I14-14-03",
   "status": "Bezig",
-  "validatie": "Sim-getest",
-  "bewijs": "commit db0810f, e8adee6, 502555c, 4bd082b, ebeeca0; apps/api/tests/integration/test_b07_001_consent.py::test_acl_applied_before_ranking; commit b85e353, 0d43772, 3fba0e6, 08e8cc0 (review P0); apps/api/tests/integration/test_review_p0_qa.py::test_vector_index_acl_b07_003 (EXPLAIN toont de HNSW-index, ACL blijft gelden)",
-  "blokkade": "RLS vereist een aparte niet-superuser querierol (ADR-0003); een HNSW-index per embeddingmodel wordt pas aangemaakt als er een lokaal model is (B07-003).",
-  "opmerking": "Reikwijdte validatie: ACL-filter + full-text-index + HNSW-vectorindex met ACL; RLS niet gebouwd.",
+  "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS)",
+  "bewijs": "commit db0810f, e8adee6, 502555c, 4bd082b, ebeeca0; apps/api/tests/integration/test_b07_001_consent.py::test_acl_applied_before_ranking; commit b85e353, 0d43772, 3fba0e6, 08e8cc0 (review P0); apps/api/tests/integration/test_review_p0_qa.py::test_vector_index_acl_b07_003 (EXPLAIN toont de HNSW-index, ACL blijft gelden); S-P5-15 (ADR-0019): migratie apps/api/alembic/versions/0004_rijbeveiliging_querierol.py (querierol <database>_query zonder superuser, BYPASSRLS of lidmaatschap; RLS op document_ref, chunk, embedding en transcript_ref); apps/api/src/search_ai/search/rls.py (zoekroute leest als querierol met SET LOCAL-variabelen, WHERE blijft); apps/api/tests/integration/test_i14_rls.py::test_query_role_without_session_variables_sees_nothing, ::test_user_b_context_without_where_sees_no_row_of_a, ::test_query_role_cannot_escalate_or_write, ::test_kid_profile_sees_no_unsafe_row_via_the_role, ::test_policy_matches_acl_document_condition, ::test_search_route_filters_by_rls_even_without_where, ::test_migration_up_down_up_keeps_all_rows; deploy/allinone/smoke-test.sh (querierol met RLS na de eerste start en in een nieuwe container)",
+  "blokkade": "Upgrade van een echte installatie op de NAS niet gedaan. NIET GEVALIDEERD (echte NAS).",
+  "opmerking": "Rijbeveiliging met aparte querierol gebouwd en negatief getest. NIET GEVALIDEERD: upgrade van een echte installatie op de NAS. Een image zonder migratie 0004 start niet op het nieuwe schema (migratie faalt op onbekende revisie 0004); terugval via migrate --down 0003 of de back-up van vóór de upgrade. Een HNSW-index per embeddingmodel wordt pas aangemaakt als er een lokaal model is (B07-003).",
   "repo": "zoeken-en-persoonlijke-ai",
-  "bijgewerkt": "2026-11-09"
+  "bijgewerkt": "2026-11-28"
  },
  {
   "id": "I25-25-01",

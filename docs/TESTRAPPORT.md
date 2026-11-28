@@ -492,3 +492,20 @@ buiten de leeswortel wordt vervangen, wordt niet gelezen (`Skipped("symlink")`),
 (3000 pogingen, geen tekst van buiten). Zonder het openen per segment faalden beide tests. De redactie maskeert nu
 ook `Authorization: Basic …` met schema, `DB_PASS=`, `pass:`, `pwd=` en GitHub-tokens; woorden als "compass" en
 "passage" blijven staan.
+
+## S-P5-15 — rijbeveiliging met een aparte querierol (2026-11-28, ADR-0019)
+
+Getest op een lokale PostgreSQL 16 met pgvector (`test_i14_rls.py`, 24 tests). Gedekt: de querierol is geen
+superuser, heeft geen `BYPASSRLS`, bezit niets en is lid van geen rol; zonder sessievariabelen (of met alleen een
+`sub`) ziet hij nul rijen in `document_ref`, `chunk`, `embedding` en `transcript_ref`; met de context van gebruiker B
+en een query zonder `WHERE` ziet hij geen rij van A; `SET ROLE` en `SET SESSION AUTHORIZATION` naar de eigenaar,
+beleid uitzetten, weggooien of toevoegen, `BYPASSRLS` zetten, schrijven en de zoekgeschiedenis lezen worden
+geweigerd; `row_security = off` geeft een fout; een kinderprofiel ziet alleen het kindveilige document; het beleid
+laat voor zes profielen precies dezelfde documenten door als `acl.document_condition`; de zoekroute houdt de rijen
+van A tegen, ook met de `WHERE` weggehaald. Migratie op, neer naar 0003 en weer op, op een gevulde database van de
+vorige stand: alle rijen blijven staan. Een migratiestap zonder 0004 weigert een database op 0004
+(`Can't locate revision identified by '0004'`).
+
+Tegentests: met RLS uit, zonder kinderfilter of zonder de `visibility='owner'`-regel in het beleid, en met de
+zoekroute op de eigenaarsverbinding, faalt telkens minstens één test. NIET GEVALIDEERD (echte NAS): upgrade van een
+echte installatie.

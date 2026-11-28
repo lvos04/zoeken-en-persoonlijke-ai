@@ -32,3 +32,5 @@ wie toestemming mag geven, of een beheerder alle inhoud mag doorzoeken, of hoe k
 ## Alternatieven
 - PostgreSQL Row Level Security als tweede verdedigingslinie: uitgesteld naar B07-003, omdat de ingebouwde database
   één superuser-rol heeft (RLS geldt niet voor superusers). Vereist een aparte niet-superuser querierol.
+  **Gebouwd in S-P5-15 (ADR-0019):** migratie 0004 maakt de querierol `<database>_query` en zet RLS aan op
+  `document_ref`, `chunk`, `embedding` en `transcript_ref`; de zoekroute leest als die rol, de `WHERE` blijft staan.
