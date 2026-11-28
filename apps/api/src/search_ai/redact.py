@@ -16,11 +16,27 @@ TOKENISH_PATTERN = re.compile(r"(?=[A-Za-z0-9+/=_-]{24,})(?=[^\s]*\d)(?=[^\s]*[A
 
 MASK = "***"
 
+# Ingest (B07-002): toewijzingen als ``password=…``, ``api_key: …`` of ``"wachtwoord": "…"`` in vrije tekst.
+ASSIGNMENT_PATTERN = re.compile(
+    r"(?i)(\b[\w.-]*(?:secret|token|passw|passphrase|wachtwoord|credential|api[_-]?key|private[_-]?key|"
+    r"authorization)[\w.-]*[\"']?\s*[:=]\s*)(\"[^\"\n]*\"|'[^'\n]*'|[^\s,;]+)"
+)
+PEM_PATTERN = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)", re.DOTALL)
+URL_CREDENTIALS_PATTERN = re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://[^\s/:@]+:)[^\s/@]+@")
+
 
 def redact_text(value: str) -> str:
     value = BEARER_PATTERN.sub("Bearer " + MASK, value)
     value = JWT_PATTERN.sub(MASK, value)
     return value
+
+
+def redact_document_text(value: str) -> str:
+    """Geheimen uit bestandsinhoud halen vóórdat de tekst in een indexfragment komt (B07-002)."""
+    value = PEM_PATTERN.sub(MASK, value)
+    value = redact_text(value)
+    value = URL_CREDENTIALS_PATTERN.sub(r"\1" + MASK + "@", value)
+    return ASSIGNMENT_PATTERN.sub(lambda m: m.group(1) + MASK, value)
 
 
 def looks_like_secret(value: str) -> bool:

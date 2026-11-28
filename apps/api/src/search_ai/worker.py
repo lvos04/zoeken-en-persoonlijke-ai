@@ -12,7 +12,7 @@ Koppeling (contract 1.3 §3.3–§3.8, §4.5):
 - Vaste ``service.*``-events (§7, 1.3): ``service.hub_link.linked``/``unlinked``/``revoked``, ``service.token.rotated``,
   ``service.key_rotation.applied``/``rejected``, steeds met ``entity: {type: "service", id: <app_id>}``.
 - Sleutelrotaties pollen hooguit elke 15 min.
-Ingest (B07-002) draait in P0 bewust **niet**: er wordt niets gelezen of geïndexeerd.
+Ingest (B07-002, ADR-0018): aangevraagde runs in kleine, hervatbare batches, binnen een tijdsbudget per ronde.
 """
 
 from __future__ import annotations
@@ -40,6 +40,7 @@ from .hublink import HubLinkStore
 from .idempotency import purge_expired
 from .logfilter import db_error_text
 from .models import JwtReplay, ServiceState
+from .search.ingest import runner as ingest_runner
 from .search.models import SearchQuery
 from .search.service import expire_consents, sweep_revoked
 from .security.secrets import ensure_secrets, load_identity, load_vault_key, public_jwk
@@ -70,6 +71,7 @@ class WorkerState:
             "revoked_resweeps": 0,
             "expired_rows": 0,
             "expired_replay": 0,
+            "ingest_batches": 0,
         }
     )
 
@@ -269,6 +271,9 @@ class Worker:
                 self.state.last_purge = now
             s.commit()
 
+    def ingest_step(self) -> None:
+        self.state.stats["ingest_batches"] += ingest_runner.process(self.db.sessions, self.settings)
+
     def heartbeat(self, failed: int) -> None:
         """Hartslag voor de connector-health (``worker``/``jobs``, contract 1.3 §6): tijd van de laatste afgeronde ronde
         en het aantal mislukte stappen daarin. Zonder database geen hartslag (dan wordt de meting vanzelf verouderd)."""
@@ -288,6 +293,7 @@ class Worker:
             lambda: self.link_step(now),
             self.push_step,
             lambda: self.housekeeping_step(now),
+            self.ingest_step,
         ):
             try:
                 step()
@@ -304,7 +310,7 @@ class Worker:
 
     def run(self, stop: threading.Event) -> None:
         log.info(
-            "worker gestart (interval %.0f s); ingest is in deze versie niet actief", self.settings.worker_interval_s
+            "worker gestart (interval %.0f s); ingest alleen voor aangevraagde runs", self.settings.worker_interval_s
         )
         while not stop.is_set():
             self.run_once()

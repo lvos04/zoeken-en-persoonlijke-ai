@@ -34,6 +34,7 @@ from ..errors import ApiError, capability_unavailable, conflict, forbidden
 from ..security.auth import KNOWN_ROLES, Principal
 from ..timeutil import iso, utcnow
 from ..voice.models import ContextScope
+from .ingest import STATUS_TEXT as INGEST_STATUS
 from .models import (
     DB_SCOPES,
     AccessScope,
@@ -696,6 +697,10 @@ def purge_source(
     # Bewaarde zoekgeschiedenis (alleen bij retentie > 0) die naar deze bron verwijst, is ook afgeleide data: weg.
     # Alleen een ja/nee in het bewijs: een aantal zou de eigenaar vertellen hoe vaak anderen in zijn bron zochten.
     session.execute(delete(SearchQuery).where(SearchQuery.source_ids.contains([str(src.id)])))
+    # Rundetails van de ingest (hervatpunt en namen van overgeslagen bestanden) zijn ook afgeleid van de bron.
+    session.execute(
+        update(IndexRun).where(IndexRun.source_id == src.id, IndexRun.kind == "ingest").values(error_detail={})
+    )
     session.flush()
     after = derived_counts(session, src.id)
     history_left = history_refs(session, src.id)
@@ -886,7 +891,7 @@ def coverage(session: Session, principal: Principal, settings: Settings) -> dict
         "leeswortels": list(roots),
         "leeswortel_waarschuwingen": warnings if principal.is_admin else [],
         "externe_ai": "capability_unavailable",
-        "ingest": "capability_unavailable",
+        "ingest": INGEST_STATUS,
         "zoekgeschiedenis_bewaren_dagen": keep_days(session, "search_query"),
         "items": items,
         "observed_at": iso(utcnow()),

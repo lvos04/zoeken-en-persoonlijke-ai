@@ -1,5 +1,16 @@
 # Wijzigingen
 
+## Nog niet uitgebracht
+
+- **Indexeren van bestanden (B07-002, ADR-0018).** `POST /search/v1/reindex` zet voor een bestandsbron met actieve
+  toestemming een run in de wachtrij (`202`; een lopende run wordt teruggegeven). De worker leest in kleine,
+  hervatbare batches alleen tekstbestanden binnen de gekozen mappen, slaat binaire, te grote en via een symlink
+  bereikte bestanden over met een reden, haalt geheimen uit de tekst vóór het indexeren en controleert per batch of
+  de toestemming er nog is (anders stoppen en opschonen). Ongewijzigde bestanden worden niet opnieuw gelezen,
+  verdwenen bestanden verdwijnen uit de index; de originelen worden nooit gewijzigd. Indexstatus met de laatste run,
+  tellers en (alleen voor de eigenaar) de overgeslagen bestanden: `GET /search/v1/sources/{id}/runs`. Immich,
+  Jellyfin en logbestanden geven nog `501 capability_unavailable`.
+
 ## 0.1.1 — 2026-11-26
 
 - **Koppelen op een TrueNAS-dataset met preset Apps.** Op een dataset met NFSv4-ACL negeert ZFS de rechten `0600` van

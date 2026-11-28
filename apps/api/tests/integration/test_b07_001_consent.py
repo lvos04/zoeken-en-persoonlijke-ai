@@ -74,10 +74,10 @@ def test_unselected_share_indexes_nothing_and_never_leaves_nas(
     assert not any("prive-b" in s or "dagboek" in s or "id_ed25519" in s or ".zfs" in s for s in pv["voorbeeld"])
     assert pv["overgeslagen"]["symlink"] == 2
 
-    # Met toestemming voor A: indexeren zelf is nog niet gebouwd en zegt dat eerlijk (geen gesimuleerd succes).
+    # Met toestemming voor A: de ingest-run komt in de wachtrij (de worker leest pas daarna; zie test_b07_002_*).
     assert consent(client, auth, src["id"]).status_code == 200
     r = client.post("/search/v1/reindex", json={"source_id": src["id"]}, headers=idem(auth("admin", sub="beheer")))
-    assert r.status_code == 501 and r.json()["code"] == "capability_unavailable"  # ingest bestaat nog niet: eerlijk
+    assert r.status_code == 202 and r.json()["run"]["status"] == "queued"
 
     # Externe AI-verwerking kan niet eens worden aangevraagd: data verlaat de NAS niet.
     r = consent(client, auth, src["id"], scopes=["metadata.read", "ai.external"])

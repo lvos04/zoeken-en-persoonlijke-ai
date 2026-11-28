@@ -1,8 +1,8 @@
 """Full-text zoeken (PostgreSQL ``tsvector``) met de gebruikers-ACL in de ``WHERE`` — dus vóór ranking.
 
-P0 levert alleen de full-text-route die de ACL bewijst; de hybride zoekmachine (B07-003: fuzzy + pgvector, filters
-op type/bron/datum/score) en de ingest die de index vult (B07-002) volgen in P5. Zolang de ingest er niet is, is de
-index leeg en zegt het antwoord dat eerlijk (``ingest: capability_unavailable``) in plaats van iets te verzinnen.
+De ingest (B07-002) vult de index voor bestandsbronnen; voor de andere bronsoorten zegt het antwoord eerlijk
+``capability_unavailable`` (``capabilities.ingest``). De hybride zoekmachine (B07-003: fuzzy + pgvector, filters op
+type/bron/datum/score) volgt.
 Semantisch zoeken zonder geïnstalleerd lokaal embeddingmodel → ``501 capability_unavailable``.
 """
 
@@ -22,6 +22,7 @@ from ..pagination import decode_int_cursor, encode_cursor
 from ..security.auth import Principal
 from ..timeutil import iso, utcnow
 from . import acl
+from .ingest import STATUS_TEXT as INGEST_STATUS
 from .models import Chunk, DocumentRef, IndexSource, SearchQuery
 from .retention import keep_days
 
@@ -140,7 +141,7 @@ def search(
         "capabilities": {
             "fulltext": "beschikbaar",
             "semantic": "capability_unavailable",
-            "ingest": "capability_unavailable",
+            "ingest": INGEST_STATUS,
         },
         "melding_nl": (
             None

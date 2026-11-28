@@ -22,7 +22,8 @@ from ..idempotency import idempotency_key, run_idempotent
 from ..pagination import MAX_LIMIT, offset_page
 from ..security.auth import Principal, current_principal, require_admin, require_user_context
 from ..timeutil import iso, utcnow
-from . import acl, fulltext, service
+from . import acl, fulltext, ingest, service
+from .ingest import runner
 from .models import AccessScope, IndexRun, IndexSource
 
 router = APIRouter(prefix=SEARCH_PREFIX, tags=["zoeken (B07)"])
@@ -406,7 +407,10 @@ def remove_access(
 
 
 # ------------------------------------------------------------------ runs, herindexeren, zoeken, privacy
-@router.get("/sources/{source_id}/runs", summary="Index-/purge-runs van een bron")
+@router.get(
+    "/sources/{source_id}/runs",
+    summary="Indexstatus: index-/purge-runs met tellers; namen van overgeslagen bestanden alleen voor de eigenaar",
+)
 def list_runs(
     source_id: uuid.UUID,
     cursor: str | None = None,
@@ -415,33 +419,67 @@ def list_runs(
     principal: Principal = Depends(require_user_context),
 ) -> dict[str, Any]:
     src = _load(session, source_id)
-    if not (principal.is_admin or (principal.subject == src.owner_sub and not principal.is_kid)):
+    is_owner = principal.subject == src.owner_sub and not principal.is_kid
+    if not (principal.is_admin or is_owner):
         raise not_found("Bron")
+
+    def view(r: IndexRun) -> dict[str, Any]:
+        d = service.run_dict(r)
+        if r.kind == "ingest":
+            # ADR-0003 punt 5: bestandsnamen alleen voor de eigenaar; een beheerder ziet tellingen
+            d["mislukte_bestanden"] = list((r.error_detail or {}).get("overgeslagen") or []) if is_owner else []
+            d["mislukte_bestanden_verborgen"] = not is_owner
+        return d
+
     runs = session.scalars(select(IndexRun).where(IndexRun.source_id == src.id).order_by(IndexRun.created_at.desc()))
-    return offset_page([service.run_dict(r) for r in runs], cursor, limit)
+    items = [view(r) for r in runs]
+    return {
+        **offset_page(items, cursor, limit),
+        "laatste_indexrun": next((i for i in items if i["kind"] == "ingest"), None),
+    }
 
 
 @router.post(
     "/reindex",
-    summary="Herindexeren (ingest volgt in B07-002; geeft nu eerlijk 501)",
-    responses={409: {"description": "geen toestemming"}, 501: {"description": "capability_unavailable"}},
+    status_code=202,
+    summary="Indexeren aanvragen (B07-002): 202 met de run; een lopende run van de bron wordt teruggegeven",
+    responses={
+        409: {"description": "geen_toestemming: geen actieve, geldige toestemming of bron niet actief"},
+        501: {"description": "capability_unavailable: voor deze bronsoort is nog geen adapter gebouwd"},
+    },
 )
 def reindex(
     body: ReindexIn,
+    request: Request,
     session: Session = Depends(get_session),
     principal: Principal = Depends(require_admin),
-    _key: uuid.UUID = Depends(idempotency_key),
-) -> None:
-    src = _load(session, body.source_id)
-    if src.status != "active" or service.active_consent(session, src.id) is None:
-        raise conflict(
-            "geen_toestemming",
-            "Deze bron heeft geen actieve toestemming; er wordt niets gelezen of geïndexeerd.",
-            {"status": src.status},
-        )
-    raise capability_unavailable(
-        "search.ingest", "Indexeren (B07-002) is in deze versie nog niet gebouwd; er wordt niets gelezen of gemeld."
-    )
+    key: uuid.UUID = Depends(idempotency_key),
+    tid: str = Depends(trace_id),
+) -> JSONResponse:
+    def action() -> tuple[int, Any, dict[str, str]]:
+        # bronrij vergrendeld: twee gelijktijdige verzoeken lopen na elkaar en het tweede krijgt de lopende run
+        src = _load(session, body.source_id, lock=True)
+        consent = service.active_consent(session, src.id)
+        if (
+            src.status != "active"
+            or consent is None
+            or (consent.expires_at is not None and consent.expires_at <= utcnow())
+        ):
+            raise conflict(
+                "geen_toestemming",
+                "Deze bron heeft geen actieve toestemming; er wordt niets gelezen of geïndexeerd.",
+                {"status": src.status},
+            )
+        if ingest.ADAPTERS.get(src.kind) is None:
+            raise capability_unavailable(
+                f"search.ingest.{src.kind}",
+                "Indexeren van deze bronsoort is in deze versie nog niet gebouwd; er wordt niets gelezen.",
+            )
+        run, new = runner.request_run(session, principal, src, tid)
+        session.flush()
+        return 202, {"run": service.run_dict(run), "nieuw": new}, {}
+
+    return run_idempotent(request, session, principal, key, body.model_dump(mode="json"), action)
 
 
 @router.get(

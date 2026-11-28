@@ -835,7 +835,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {}
@@ -844,7 +844,7 @@
             "description": "Successful Response"
           },
           "409": {
-            "description": "geen toestemming"
+            "description": "geen_toestemming: geen actieve, geldige toestemming of bron niet actief"
           },
           "422": {
             "content": {
@@ -857,10 +857,10 @@
             "description": "Validation Error"
           },
           "501": {
-            "description": "capability_unavailable"
+            "description": "capability_unavailable: voor deze bronsoort is nog geen adapter gebouwd"
           }
         },
-        "summary": "Herindexeren (ingest volgt in B07-002; geeft nu eerlijk 501)",
+        "summary": "Indexeren aanvragen (B07-002): 202 met de run; een lopende run van de bron wordt teruggegeven",
         "tags": [
           "zoeken (B07)"
         ]
@@ -1867,7 +1867,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Index-/purge-runs van een bron",
+        "summary": "Indexstatus: index-/purge-runs met tellers; namen van overgeslagen bestanden alleen voor de eigenaar",
         "tags": [
           "zoeken (B07)"
         ]

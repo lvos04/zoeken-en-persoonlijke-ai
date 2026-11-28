@@ -96,7 +96,7 @@ def test_worker_databasefout_logt_geen_detail(clean_db: str, caplog: pytest.LogC
         _schending(db, "check")
 
     worker: Any = Worker.__new__(Worker)
-    for naam in ("enroll_step", "link_step", "push_step", "housekeeping_step"):
+    for naam in ("enroll_step", "link_step", "push_step", "housekeeping_step", "ingest_step"):
         setattr(worker, naam, (lambda *_: None))
     worker.startup = stap
     gezien: list[int] = []

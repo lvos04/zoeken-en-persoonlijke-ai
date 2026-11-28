@@ -88,6 +88,13 @@ class Settings:
     require_readonly_mounts: bool = True
     # bovengrens voor de bronwizard-voorvertoning (alleen namen tellen, geen inhoud lezen)
     preview_max_files: int = 20000
+    # B07-002 ingest (ADR-0018): kleine batches per transactie, hooguit ingest_step_budget_s per workerronde
+    ingest_batch_files: int = 50
+    ingest_step_budget_s: float = 5.0
+    ingest_max_files: int = 200000
+    ingest_max_file_bytes: int = 5 * 1024 * 1024
+    ingest_chunk_chars: int = 1000
+    ingest_chunk_overlap: int = 200
     worker_interval_s: float = 10.0
     # alleen voor ontwikkeling/tests: een Hub op 127.0.0.1 toestaan (in de container wijst loopback naar zichzelf)
     allow_loopback_hub: bool = False
