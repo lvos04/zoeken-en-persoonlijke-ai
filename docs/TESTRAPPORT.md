@@ -509,3 +509,25 @@ vorige stand: alle rijen blijven staan. Een migratiestap zonder 0004 weigert een
 Tegentests: met RLS uit, zonder kinderfilter of zonder de `visibility='owner'`-regel in het beleid, en met de
 zoekroute op de eigenaarsverbinding, faalt telkens minstens één test. NIET GEVALIDEERD (echte NAS): upgrade van een
 echte installatie.
+
+## S-P5-11 — ingest: Immich-adapter en logadapter (2026-11-28, ADR-0020)
+
+Sim-getest tegen een lokale Immich-simulator (`tests/e2e/sim_immich.py`, routes en vorm uit de upstream-OpenAPI van
+Immich v3.3.6, gelijk in v3.4.2) en een lokale PostgreSQL met pgvector (`test_b07_002_ingest_immich.py`, 19 tests;
+`test_b07_002_ingest_logs.py`, 3 tests; `test_ingest_units.py`). Gedekt: albummetadata en fotometadata vindbaar voor
+de eigenaar; een privé-album en eigen foto's zijn niet vindbaar voor een andere gebruiker met leesrecht op de bron,
+alleen een door de eigenaar gedeeld album wel (EX43); foto's van een ander, in de prullenbak, vergrendeld of verborgen
+worden niet geïndexeerd, ook als de server het filter negeert; beeldbytes, gezichten, GPS, paden en onbekende velden
+komen nooit in de database; alleen de vier leesroutes worden aangeroepen, nooit een miniatuur; 401, 403, 429 met
+`Retry-After` (nooit eerder opnieuw), een trage bron en een niet ondersteunde versie laten de run falen met een
+leesbare melding zonder iets te verwijderen; de sleutel staat nooit in een log, run of antwoord (alleen de laatste 4
+tekens) en verdwijnt bij intrekken; negen spellingen om de adresregels te omzeilen worden geweigerd en de adapter
+controleert het adres opnieuw; de miniatuurroute geeft 501. Logs: tokens, JWT's, API-sleutels en wachtwoorden in
+URL's worden gemaskeerd vóór de index; fragmenten bestaan uit hele regels zonder overlap; een logregel met een
+opdracht, route of SQL wordt letterlijk opgeslagen en nooit uitgevoerd, en er gaat geen loginhoud naar de Hub.
+
+Rood-bewijs: de nieuwe tests op de basiscommit gaven `12 failed, 9 passed` (de 9 zijn de bestaande adresregels).
+Mutatieproef, elke controle tijdelijk uitgeschakeld (privé-album als `source`, zichtbaarheid niet bijgewerkt, geen
+adrescontrole in de adapter, geen headerpatroon voor de sleutel, vergrendelde foto's niet gefilterd, sleutel in de
+log, logs zonder redactie, logs niet per regel, sleutel blijft na intrekken, pad in de witte lijst): 10 van 10 laten
+de bijbehorende test falen. NIET GEVALIDEERD: echte Immich met een API-sleutel van de gebruiker; miniaturen via de Hub.

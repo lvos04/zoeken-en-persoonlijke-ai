@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
+from sqlalchemy.orm import Session
+
 from ...config import Settings
 from ..models import IndexSource
 
@@ -39,6 +41,7 @@ class Document:
     etag: str
     mtime: datetime
     size: int
+    visibility: str = "source"  # 'owner': alleen de eigenaar van de bron vindt dit document (bv. een privé-album)
 
 
 class Skipped(Exception):
@@ -50,6 +53,9 @@ class Skipped(Exception):
 
 
 class Adapter(Protocol):
+    # scope die nodig is om tekst te indexeren: bij bestanden de inhoud, bij Immich de metadata zelf
+    text_scope: str
+
     def problem(self) -> str | None:
         """Foutcode als de bron nu niet veilig te lezen is (dan faalt de run zonder iets te verwijderen)."""
 
@@ -66,25 +72,73 @@ class Adapter(Protocol):
         """Leest één document; gooit ``Skipped`` met een reden."""
 
 
-def _files(settings: Settings, src: IndexSource) -> Adapter:
+def _files(settings: Settings, src: IndexSource, _session: Session) -> Adapter:
     from ..service import guard_for
     from .files import FilesAdapter
 
     return FilesAdapter(guard_for(settings, src), settings)
 
 
+def _immich(settings: Settings, src: IndexSource, session: Session) -> Adapter:
+    from .immich import ImmichAdapter, api_key
+
+    return ImmichAdapter(settings, src, api_key(settings, session, src))
+
+
 # Eén regel per SOURCE_KINDS (unit-test). None = (nog) niet gebouwd: herindexeren geeft eerlijk 501.
-ADAPTERS: dict[str, Callable[[Settings, IndexSource], Adapter] | None] = {
+# Logs = de bestandenadapter (zelfde padregels en veilig openen); de runner snijdt ze per regel (``chunk_lines``).
+ADAPTERS: dict[str, Callable[[Settings, IndexSource, Session], Adapter] | None] = {
     "files": _files,
-    "immich": None,  # S-P5-11
+    "immich": _immich,
     "jellyfin": None,  # S-P5-12
-    "logs": None,  # S-P5-11
+    "logs": _files,
+}
+
+# Leesbare reden bij een mislukte run (``index_run.error_detail.melding_nl``); nooit een sleutel of bronantwoord.
+PROBLEM_TEXT_NL = {
+    "geen_leeswortels": "Er zijn geen geldige leeswortels ingesteld.",
+    "bron_niet_bereikbaar": "De bron is niet bereikbaar.",
+    "niet_alleen_lezen": "De map is niet als alleen-lezen gekoppeld; er is niets gelezen.",
+    "geen_sleutel": "Er is nog geen API-sleutel voor deze bron ingesteld.",
+    "adres_ongeldig": "Het adres van de bron voldoet niet (meer) aan de adresregels.",
+    "sleutel_geweigerd": "De bron weigert de API-sleutel (401). Maak een nieuwe sleutel en stel die opnieuw in.",
+    "sleutel_mist_recht": "De API-sleutel mist een recht (403): nodig zijn user.read, album.read en asset.read.",
+    "bron_overbelast": "De bron vraagt langer te wachten (429 met Retry-After); vraag het indexeren later opnieuw aan.",
+    "bron_te_traag": "De bron antwoordde niet binnen de ingestelde tijd.",
+    "bron_fout": "De bron gaf een onverwachte fout; er is niets verwijderd.",
+    "antwoord_onleesbaar": "Het antwoord van de bron had een onverwachte vorm; er is niets verwijderd.",
+    "versie_niet_ondersteund": "Deze versie van de bron-app wordt (nog) niet ondersteund; er is niets gelezen.",
 }
 
 STATUS_TEXT = "beschikbaar voor {}; capability_unavailable voor {}".format(
     ", ".join(k for k, v in ADAPTERS.items() if v is not None),
     ", ".join(k for k, v in ADAPTERS.items() if v is None),
 )
+
+
+def chunk_lines(value: str, size: int) -> list[tuple[int, int, str]]:
+    """Logs: fragmenten van hele regels tot ``size`` tekens, zonder overlap; alleen een te lange regel wordt gesneden."""
+    if size <= 0:
+        raise ValueError("ongeldige fragmentgrootte")
+    out: list[tuple[int, int, str]] = []
+
+    def add(a: int, b: int) -> None:
+        if value[a:b].strip():
+            out.append((a, b, value[a:b]))
+
+    start = end = 0
+    for line in value.splitlines(keepends=True):
+        stop = end + len(line)
+        if stop - start > size and end > start:
+            add(start, end)
+            start = end
+        while stop - start > size:
+            add(start, start + size)
+            start += size
+        end = stop
+    if end > start:
+        add(start, end)
+    return out
 
 
 def chunk_text(value: str, size: int, overlap: int) -> list[tuple[int, int, str]]:

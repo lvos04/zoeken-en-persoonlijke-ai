@@ -26,7 +26,7 @@ from ...security.auth import Principal
 from ...timeutil import utcnow
 from .. import service
 from ..models import Chunk, DocumentRef, Embedding, IndexRun, IndexSource, TranscriptRef
-from . import ADAPTERS, Adapter, Candidate, Skipped, chunk_text
+from . import ADAPTERS, PROBLEM_TEXT_NL, Adapter, Candidate, Skipped, chunk_lines, chunk_text
 
 ACTIVE = ("queued", "running")
 MAX_LISTED = 200  # hooguit zoveel overgeslagen bestanden met naam per run (tellers blijven volledig)
@@ -139,7 +139,12 @@ def _index_one(
         if len(skipped) < MAX_LISTED:
             skipped.append({"pad": cand.label, "reden": exc.reason})
         return  # niet afgestempeld: een eerder document van dit bestand verdwijnt aan het eind van de run
-    if doc is not None and item.sha256 == doc.content_sha256 and (item.sha256 is not None) == read_content:
+    if (
+        doc is not None
+        and item.sha256 == doc.content_sha256
+        and (item.sha256 is not None) == read_content
+        and item.visibility == doc.visibility  # een album dat privé wordt, moet ook privé worden in de index
+    ):
         doc.source_etag, doc.source_mtime, doc.indexed_at = item.etag, item.mtime, now  # zelfde inhoud
         counts["documenten_ongewijzigd"] += 1
         return
@@ -161,7 +166,7 @@ def _index_one(
     doc.source_etag = item.etag
     doc.source_mtime = item.mtime
     doc.classification = src.classification
-    doc.visibility = "source"
+    doc.visibility = item.visibility
     doc.owner_sub = src.owner_sub
     doc.kid_safe = src.kid_allowed  # kid_allowed kan alleen bij een niet-gevoelige bron (database-CHECK)
     doc.provenance = {"adapter": src.kind, "index_run": str(run.id)}
@@ -170,9 +175,14 @@ def _index_one(
     if item.text is None:
         return
     clean = redact_document_text(item.text)  # vóórdat er tekst in chunk komt
-    for ordinal, (start, end, piece) in enumerate(
-        chunk_text(clean, settings.ingest_chunk_chars, settings.ingest_chunk_overlap)
-    ):
+    pieces = (
+        chunk_lines(
+            clean, settings.ingest_chunk_chars
+        )  # logs: per regel; een logregel is alleen tekst, nooit een opdracht
+        if src.kind == "logs"
+        else chunk_text(clean, settings.ingest_chunk_chars, settings.ingest_chunk_overlap)
+    )
+    for ordinal, (start, end, piece) in enumerate(pieces):
         session.add(
             Chunk(
                 document_id=doc.id,
@@ -264,16 +274,17 @@ def process_run(
                 s.commit()
                 return done
             if stream is None or adapter is None:
-                adapter = factory(settings, src)
+                adapter = factory(settings, src, s)
                 problem = adapter.problem()
                 if problem is not None:
                     _finish(run, "failed", problem)  # niets gelezen, niets verwijderd
+                    run.error_detail = {**detail, "melding_nl": PROBLEM_TEXT_NL.get(problem, problem)}
                     s.commit()
                     return done
                 cursor = str(detail.get("cursor") or "")
                 stream = (c for c in adapter.candidates() if c.order > cursor)
             scopes = service.active_scopes(s, src.id)
-            read_content = "content.read" in scopes
+            read_content = adapter.text_scope in scopes
             skipped = list(detail.get("overgeslagen") or [])
             batch_end = False
             for _ in range(max(1, settings.ingest_batch_files)):

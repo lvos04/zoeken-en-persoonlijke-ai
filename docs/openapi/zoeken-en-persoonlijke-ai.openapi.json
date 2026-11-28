@@ -26,6 +26,23 @@
         "title": "AccessIn",
         "type": "object"
       },
+      "ApiKeyIn": {
+        "additionalProperties": false,
+        "properties": {
+          "api_key": {
+            "maxLength": 512,
+            "minLength": 16,
+            "pattern": "^[A-Za-z0-9._~+/=-]+$",
+            "title": "Api Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_key"
+        ],
+        "title": "ApiKeyIn",
+        "type": "object"
+      },
       "ConsentIn": {
         "additionalProperties": false,
         "properties": {
@@ -780,6 +797,50 @@
         ]
       }
     },
+    "/search/v1/documents/{document_id}/thumbnail": {
+      "get": {
+        "operationId": "thumbnail_search_v1_documents__document_id__thumbnail_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "501": {
+            "description": "capability_unavailable: de index bevat geen beeldbytes"
+          }
+        },
+        "summary": "Miniatuur: niet in deze dienst (501); miniaturen lopen via de Hub",
+        "tags": [
+          "zoeken (B07)"
+        ]
+      }
+    },
     "/search/v1/privacy/coverage": {
       "get": {
         "operationId": "privacy_coverage_search_v1_privacy_coverage_get",
@@ -1438,6 +1499,73 @@
           }
         },
         "summary": "Leesrecht intrekken",
+        "tags": [
+          "zoeken (B07)"
+        ]
+      }
+    },
+    "/search/v1/sources/{source_id}/api-key": {
+      "put": {
+        "operationId": "put_api_key_search_v1_sources__source_id__api_key_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApiKeyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "API-sleutel van de bron-app instellen (versleuteld in de kluis; nooit terug te lezen, alleen laatste 4)",
         "tags": [
           "zoeken (B07)"
         ]

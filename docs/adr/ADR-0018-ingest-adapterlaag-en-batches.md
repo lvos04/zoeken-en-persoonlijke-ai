@@ -15,6 +15,8 @@ alleen-lezen bronnen en een indexstatus met de laatste run en de mislukte bestan
    ETag, en het wijzigingsmoment. Gebouwd is alleen `files`; `immich`, `jellyfin` en `logs` staan op `None` en
    herindexeren geeft voor die soorten `501 capability_unavailable` (`search.ingest.<soort>`) zonder run
    (S-P5-11, S-P5-12).
+   *Aanvulling S-P5-11 (ADR-0020):* `immich` (alleen metadata) en `logs` (bestandenadapter, fragmenten per regel)
+   zijn gebouwd; alleen `jellyfin` staat nog op `None`.
 2. **Bestandenadapter** vindt bestanden alleen met `PathGuard` en `iter_candidates` (geen symlinks, vaste
    uitsluitingen, echte pad opnieuw gecontroleerd). Vlak vóór het lezen controleert hij het pad nogmaals
    (`check_real`) en opent hij het map voor map vanaf de leeswortel (`openat` met `O_NOFOLLOW`, mappen met

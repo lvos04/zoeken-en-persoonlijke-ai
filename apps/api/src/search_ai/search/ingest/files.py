@@ -72,6 +72,8 @@ def _etag(size: int, mtime: datetime) -> str:
 
 
 class FilesAdapter:
+    text_scope = "content.read"
+
     def __init__(self, guard: PathGuard, settings: Settings) -> None:
         self.guard = guard
         self.settings = settings

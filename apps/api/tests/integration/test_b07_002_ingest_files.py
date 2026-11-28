@@ -219,15 +219,15 @@ def test_reindex_refused_without_consent_paused_or_without_adapter(
     # niet-beheerder mag geen ingest starten
     r = client.post("/search/v1/reindex", json={"source_id": draft["id"]}, headers=idem(auth("viewer", sub="user-a")))
     assert r.status_code == 403
-    # bronsoort zonder adapter (volgt in S-P5-11/S-P5-12): eerlijk 501, geen run
-    body = {"kind": "immich", "name": "Foto's", "base_url": "http://immich.test:2283", "owner_sub": "user-a"}
+    # bronsoort zonder adapter (volgt in S-P5-12): eerlijk 501, geen run
+    body = {"kind": "jellyfin", "name": "Films", "base_url": "http://jellyfin.test:8096", "owner_sub": "user-a"}
     r = client.post("/search/v1/sources", json=body, headers=idem(admin(auth)))
     assert r.status_code == 201, r.text
     imm = r.json()["id"]
     assert consent(client, auth, imm, scopes=["metadata.read"]).status_code == 200
     r = reindex(client, auth, imm)
     assert r.status_code == 501 and r.json()["code"] == "capability_unavailable"
-    assert r.json()["details"]["capability"] == "search.ingest.immich"
+    assert r.json()["details"]["capability"] == "search.ingest.jellyfin"
     with client.app.state.db.sessions() as s:
         assert s.scalar(select(IndexRun.id).where(IndexRun.kind == "ingest")) is None
 

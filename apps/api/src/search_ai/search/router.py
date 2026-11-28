@@ -82,6 +82,11 @@ class ReindexIn(Strict):
     source_id: uuid.UUID
 
 
+class ApiKeyIn(Strict):
+    # alleen tekens die in een header horen: geen spaties, regeleinden of stuurtekens (geen headerinjectie)
+    api_key: Annotated[str, StringConstraints(min_length=16, max_length=512, pattern=r"^[A-Za-z0-9._~+/=-]+$")]
+
+
 def _load(session: Session, source_id: uuid.UUID, *, lock: bool = False) -> IndexSource:
     stmt = select(IndexSource).where(IndexSource.id == source_id)
     if lock:
@@ -406,6 +411,43 @@ def remove_access(
     return run_idempotent(request, session, principal, key, {"id": str(source_id), "access": str(access_id)}, action)
 
 
+@router.put(
+    "/sources/{source_id}/api-key",
+    summary="API-sleutel van de bron-app instellen (versleuteld in de kluis; nooit terug te lezen, alleen laatste 4)",
+)
+def put_api_key(
+    source_id: uuid.UUID,
+    body: ApiKeyIn,
+    request: Request,
+    session: Session = Depends(get_session),
+    principal: Principal = Depends(require_user_context),
+    key: uuid.UUID = Depends(idempotency_key),
+    tid: str = Depends(trace_id),
+) -> JSONResponse:
+    def action() -> tuple[int, Any, dict[str, str]]:
+        src = _load(session, source_id, lock=True)
+        if principal.is_kid or not (principal.is_admin or principal.subject == src.owner_sub):
+            raise not_found("Bron")
+        out = service.set_api_key(session, request.app.state.vault, principal, src, body.api_key, tid)
+        session.flush()
+        return 200, out, {}
+
+    # alleen de HMAC van het verzoek wordt bewaard (idempotency), nooit de sleutel zelf
+    return run_idempotent(request, session, principal, key, {"id": str(source_id), **body.model_dump()}, action)
+
+
+@router.get(
+    "/documents/{document_id}/thumbnail",
+    summary="Miniatuur: niet in deze dienst (501); miniaturen lopen via de Hub",
+    responses={501: {"description": "capability_unavailable: de index bevat geen beeldbytes"}},
+)
+def thumbnail(document_id: uuid.UUID, _p: Principal = Depends(require_user_context)) -> None:
+    raise capability_unavailable(
+        "search.thumbnail",
+        "Miniaturen staan niet in de zoekindex; de Hub toont ze via zijn eigen koppeling met Immich.",
+    )
+
+
 # ------------------------------------------------------------------ runs, herindexeren, zoeken, privacy
 @router.get(
     "/sources/{source_id}/runs",
@@ -429,6 +471,7 @@ def list_runs(
             # ADR-0003 punt 5: bestandsnamen alleen voor de eigenaar; een beheerder ziet tellingen
             d["mislukte_bestanden"] = list((r.error_detail or {}).get("overgeslagen") or []) if is_owner else []
             d["mislukte_bestanden_verborgen"] = not is_owner
+            d["melding_nl"] = (r.error_detail or {}).get("melding_nl")
         return d
 
     runs = session.scalars(select(IndexRun).where(IndexRun.source_id == src.id).order_by(IndexRun.created_at.desc()))

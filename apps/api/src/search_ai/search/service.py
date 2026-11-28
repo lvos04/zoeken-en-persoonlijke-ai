@@ -31,7 +31,9 @@ from sqlalchemy.orm import Session
 from .. import audit, events
 from ..config import Settings
 from ..errors import ApiError, capability_unavailable, conflict, forbidden
+from ..models import VaultSecret
 from ..security.auth import KNOWN_ROLES, Principal
+from ..security.vault import Vault
 from ..timeutil import iso, utcnow
 from ..voice.models import ContextScope
 from .ingest import STATUS_TEXT as INGEST_STATUS
@@ -210,6 +212,7 @@ def source_view(session: Session, src: IndexSource, principal: Principal, settin
             "exclude_patterns": list(src.exclude_patterns or []),
             "base_url": src.base_url,
             "credential_ref_present": src.credential_ref is not None,
+            "credential_last4": _last4(session, src),
             "version": src.version,
             "created_at": iso(src.created_at),
             "created_by": src.created_by,
@@ -240,7 +243,12 @@ def _path_error(exc: PathRuleError) -> ApiError:
     return ApiError(422, exc.code, str(exc), {"pad": exc.path} if exc.path else {})
 
 
-def _clean_base_url(kind: str, url: str | None) -> str | None:
+def _last4(session: Session, src: IndexSource) -> str | None:
+    row = session.get(VaultSecret, src.credential_ref) if src.credential_ref else None
+    return row.last4 if row is not None else None
+
+
+def _clean_base_url(kind: str, url: str | None, allow_loopback: bool = False) -> str | None:
     if kind in PATH_KINDS:
         if url:
             raise ApiError(422, "base_url_niet_toegestaan", "Een bestandsbron heeft geen adres; gebruik mappen.")
@@ -250,7 +258,8 @@ def _clean_base_url(kind: str, url: str | None) -> str | None:
     from ..hubclient import HubUrlError, validate_hub_url
 
     try:
-        return validate_hub_url(url, allow_loopback=False, label="Het adres van de bron")
+        # loopback alleen met de ontwikkelvlag (tests met een lokale simulator); dezelfde regel geldt bij elke verbinding
+        return validate_hub_url(url, allow_loopback=allow_loopback, label="Het adres van de bron")
     except HubUrlError as exc:
         raise ApiError(422, "base_url_ongeldig", str(exc)) from exc
 
@@ -291,7 +300,7 @@ def create_source(
         kid_allowed=kid_allowed,
         allowed_paths=paths,
         exclude_patterns=patterns,
-        base_url=_clean_base_url(kind, body.get("base_url")),
+        base_url=_clean_base_url(kind, body.get("base_url"), settings.allow_loopback_hub),
         config={},
         version=1,
         created_by=principal.audit_id,
@@ -359,7 +368,7 @@ def update_source(
     except PathRuleError as exc:
         raise _path_error(exc) from exc
     if "base_url" in body:
-        url = _clean_base_url(src.kind, body["base_url"])
+        url = _clean_base_url(src.kind, body["base_url"], settings.allow_loopback_hub)
         if url != src.base_url:
             changes["base_url"] = True
             src.base_url = url
@@ -401,6 +410,33 @@ def update_source(
         details={"wijzigingen": changes},
     )
     return {"gewijzigd": True, "wijzigingen": changes, "purge": purge_info}
+
+
+def set_api_key(
+    session: Session, vault: Vault, principal: Principal, src: IndexSource, value: str, trace: str
+) -> dict[str, Any]:
+    """API-sleutel van de bron-app (contract §3.10): versleuteld in de kluis, de rij bewaart alleen de referentie."""
+    if src.kind not in API_KINDS:
+        raise ApiError(
+            422, "sleutel_niet_voor_bronsoort", "Alleen een bron met een API (Immich, Jellyfin) heeft een sleutel."
+        )
+    if src.status == "revoked":
+        raise conflict("bron_ingetrokken", "Deze bron is ingetrokken; maak een nieuwe bron aan.")
+    ref = f"vault://bron/{src.id}"
+    last4 = vault.put(session, ref, value)
+    src.credential_ref = ref
+    audit.record(
+        session,
+        domain="search",
+        action="source.credential_set",
+        entity_type="index_source",
+        entity_id=str(src.id),
+        principal=principal,
+        trace_id=trace,
+        message_nl=f"API-sleutel voor bron '{src.name}' ingesteld; alleen de laatste 4 tekens zijn zichtbaar.",
+        details={"last4": last4},
+    )
+    return {"credential_ref_present": True, "credential_last4": last4, "gezet_op": iso(utcnow())}
 
 
 # ------------------------------------------------------------------ toestemming
@@ -620,6 +656,9 @@ def revoke(
         .where(ContextScope.search_source_id == src.id, ContextScope.revoked_at.is_(None))
         .values(revoked_at=now)
     )
+    if src.credential_ref:  # de sleutel van de andere app is na intrekking nergens meer voor nodig
+        session.execute(delete(VaultSecret).where(VaultSecret.ref == src.credential_ref))
+        src.credential_ref = None
     already = src.status == "revoked"
     src.status = "revoked"
     src.revoked_at = src.revoked_at or now

@@ -11,16 +11,26 @@ import pytest
 
 from search_ai.config import Settings
 from search_ai.redact import redact_document_text
-from search_ai.search.ingest import ADAPTERS, STATUS_TEXT, Candidate, Skipped, chunk_text
+from search_ai.search.ingest import ADAPTERS, STATUS_TEXT, Candidate, Skipped, chunk_lines, chunk_text
 from search_ai.search.ingest.files import FilesAdapter
 from search_ai.search.models import SOURCE_KINDS
 from search_ai.search.paths import PathGuard
 
 
-def test_every_source_kind_has_a_registry_entry_and_only_files_is_built() -> None:
+def test_every_source_kind_has_a_registry_entry_and_only_jellyfin_is_not_built() -> None:
     assert tuple(ADAPTERS) == SOURCE_KINDS
-    assert [k for k, v in ADAPTERS.items() if v is not None] == ["files"]
-    assert STATUS_TEXT == "beschikbaar voor files; capability_unavailable voor immich, jellyfin, logs"
+    assert [k for k, v in ADAPTERS.items() if v is not None] == ["files", "immich", "logs"]
+    assert STATUS_TEXT == "beschikbaar voor files, immich, logs; capability_unavailable voor jellyfin"
+
+
+def test_log_chunks_keep_whole_lines_and_split_only_an_overlong_line() -> None:
+    text = "aaaa\nbbbb\ncccc\n" + "x" * 25 + "\n\n   \nlaatste"
+    parts = chunk_lines(text, 10)
+    assert [t for _, _, t in parts] == ["aaaa\nbbbb\n", "cccc\n", "x" * 10, "x" * 10, "xxxxx\n\n", "laatste"]
+    assert all(t == text[a:b] for a, b, t in parts)
+    assert chunk_lines("", 10) == [] and chunk_lines(" \n\n", 10) == []
+    with pytest.raises(ValueError):
+        chunk_lines("a", 0)
 
 
 def test_chunks_have_fixed_size_overlap_and_cover_the_text() -> None:

@@ -8,8 +8,17 @@
   bereikte bestanden over met een reden, haalt geheimen uit de tekst vóór het indexeren en controleert per batch of
   de toestemming er nog is (anders stoppen en opschonen). Ongewijzigde bestanden worden niet opnieuw gelezen,
   verdwenen bestanden verdwijnen uit de index; de originelen worden nooit gewijzigd. Indexstatus met de laatste run,
-  tellers en (alleen voor de eigenaar) de overgeslagen bestanden: `GET /search/v1/sources/{id}/runs`. Immich,
-  Jellyfin en logbestanden geven nog `501 capability_unavailable`.
+  tellers en (alleen voor de eigenaar) de overgeslagen bestanden: `GET /search/v1/sources/{id}/runs`.
+- **Immich (alleen metadata) en logbestanden indexeren (B07-002, EX43, ADR-0020).** De Immich-adapter leest via de
+  Immich-API (v3.3 en v3.4) alleen namen, beschrijvingen, datums en plaatsen van albums en eigen foto's en video's;
+  nooit beeldbytes, gezichten, personen, GPS of paden. Privé-albums en foto's vindt alleen de eigenaar; een album dat
+  de eigenaar in Immich deelt, vindt de hele toegangslijst. De API-sleutel stel je in met
+  `PUT /search/v1/sources/{id}/api-key`; hij staat versleuteld in de kluis, wordt nooit teruggegeven (alleen de
+  laatste 4 tekens) en verdwijnt bij intrekken. Bij een geweigerde sleutel, een time-out, een niet-ondersteunde versie
+  of een lange `Retry-After` mislukt de run met een leesbare reden zonder iets te verwijderen; bij 429 wacht de
+  adapter nooit korter dan `Retry-After`. Miniaturen staan niet in de index: `GET /search/v1/documents/{id}/thumbnail`
+  geeft `501` (de Hub toont ze via Immich). Logbestanden gaan via de bestandenadapter, met fragmenten per hele regel
+  en verplichte redactie van geheimen; een logregel wordt alleen als tekst opgeslagen. Jellyfin geeft nog `501`.
 
 ## 0.1.1 — 2026-11-26
 
