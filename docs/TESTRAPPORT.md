@@ -537,3 +537,22 @@ Herstel na review (R-VEILIG-1): logs worden nu ruimer geredigeerd (`redact_log_t
 proxylog, `OPENAI_KEY=sk-…`, `Cookie: immich_session=…`) faalden eerst (`3 failed`) en zijn nu groen; unittests
 dekken ook `api_key <waarde>`, `auth=`, `sig=` en `sid=` en controleren dat gewone documenten ("author:", "design:")
 niet ruimer gemaskeerd worden. Mutatie M11 (logs weer met de documentredactie) laat de reviewtest falen.
+
+## S-P5-12 — ingest: Jellyfin/Jelly Leon-adapter met kinderfilter (2026-11-29, ADR-0021)
+
+Sim-getest tegen een lokale Jellyfin-simulator (`tests/e2e/sim_jellyfin.py`, routes en vorm uit de vastgelegde
+OpenAPI van Jelly Leon 12.4.0; sleutel alleen via `Authorization: MediaBrowser Token`, `X-Emby-Token` geeft 401) en
+een lokale PostgreSQL met pgvector (`test_b07_002_ingest_jellyfin.py`, 27 tests). Gedekt: een volwassene met leesrecht
+vindt een item op titel, overzicht, genre en tag; een kinderprofiel (ook met de extra rol admin) vindt een item met een
+hoge keuring (`NL-16`, `PG`, `TV-MA`), zonder keuring of met een strengere eigen keuring niet, ook niet via de exacte
+titel, en wel een item met `NL-AL` en een aflevering die `TV-Y` van haar serie erft (EX36); een keuring die strenger
+wordt, geldt bij de volgende run; de simulator registreert nul schrijfverzoeken en alleen `GET /System/Info/Public`
+(zonder sleutel) en `GET /Items` (met `enableUserData=false`, zonder `userId`); kijkstatus, paden, mediastromen,
+personen en de sleutel komen nooit in de database; paginering leest alles en een bibliotheek die tijdens het lezen
+verandert, verwijdert niets; een server die alleen `X-Emby-Token` krijgt, weigert en de run meldt `sleutel_geweigerd`;
+een andere serverversie leest niets; 22 keuringen (ook `G/PG`, `NR`, leeg en geen tekst) worden fail-closed vertaald.
+
+Rood-bewijs: de nieuwe testmodule op de basiscommit faalt bij het importeren (`ImportError: cannot import name
+'jellyfin'`, `1 error`). Mutatieproef: de runner weer `kid_safe = kid_allowed` laten zetten (zonder keuring per item)
+laat 2 tests falen (`2 failed, 25 passed`). NIET GEVALIDEERD: echte Jelly Leon- of Emby-server met de bibliotheek van
+de gebruiker.
