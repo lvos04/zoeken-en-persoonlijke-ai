@@ -42,6 +42,7 @@ class Document:
     mtime: datetime
     size: int
     visibility: str = "source"  # 'owner': alleen de eigenaar van de bron vindt dit document (bv. een privé-album)
+    kid_safe: bool = True  # False: nooit voor een kinderprofiel (bv. Jellyfin-item zonder keuring tot en met 6 jaar)
 
 
 class Skipped(Exception):
@@ -85,12 +86,19 @@ def _immich(settings: Settings, src: IndexSource, session: Session) -> Adapter:
     return ImmichAdapter(settings, src, api_key(settings, session, src))
 
 
+def _jellyfin(settings: Settings, src: IndexSource, session: Session) -> Adapter:
+    from .immich import api_key
+    from .jellyfin import JellyfinAdapter
+
+    return JellyfinAdapter(settings, src, api_key(settings, session, src))
+
+
 # Eén regel per SOURCE_KINDS (unit-test). None = (nog) niet gebouwd: herindexeren geeft eerlijk 501.
 # Logs = de bestandenadapter (zelfde padregels en veilig openen); de runner snijdt ze per regel (``chunk_lines``).
 ADAPTERS: dict[str, Callable[[Settings, IndexSource, Session], Adapter] | None] = {
     "files": _files,
     "immich": _immich,
-    "jellyfin": None,  # S-P5-12
+    "jellyfin": _jellyfin,
     "logs": _files,
 }
 
@@ -102,7 +110,10 @@ PROBLEM_TEXT_NL = {
     "geen_sleutel": "Er is nog geen API-sleutel voor deze bron ingesteld.",
     "adres_ongeldig": "Het adres van de bron voldoet niet (meer) aan de adresregels.",
     "sleutel_geweigerd": "De bron weigert de API-sleutel (401). Maak een nieuwe sleutel en stel die opnieuw in.",
-    "sleutel_mist_recht": "De API-sleutel mist een recht (403): nodig zijn user.read, album.read en asset.read.",
+    "sleutel_mist_recht": (
+        "De API-sleutel mist een recht (403). Immich: nodig zijn user.read, album.read en asset.read; "
+        "Jellyfin/Jelly Leon: gebruik een API-sleutel van de server."
+    ),
     "bron_overbelast": "De bron vraagt langer te wachten (429 met Retry-After); vraag het indexeren later opnieuw aan.",
     "bron_te_traag": "De bron antwoordde niet binnen de ingestelde tijd.",
     "bron_fout": "De bron gaf een onverwachte fout; er is niets verwijderd.",
@@ -110,10 +121,10 @@ PROBLEM_TEXT_NL = {
     "versie_niet_ondersteund": "Deze versie van de bron-app wordt (nog) niet ondersteund; er is niets gelezen.",
 }
 
-STATUS_TEXT = "beschikbaar voor {}; capability_unavailable voor {}".format(
-    ", ".join(k for k, v in ADAPTERS.items() if v is not None),
-    ", ".join(k for k, v in ADAPTERS.items() if v is None),
-)
+_MISSING = ", ".join(k for k, v in ADAPTERS.items() if v is None)
+STATUS_TEXT = "beschikbaar voor " + ", ".join(k for k, v in ADAPTERS.items() if v is not None)
+if _MISSING:
+    STATUS_TEXT += "; capability_unavailable voor " + _MISSING
 
 
 def chunk_lines(value: str, size: int) -> list[tuple[int, int, str]]:

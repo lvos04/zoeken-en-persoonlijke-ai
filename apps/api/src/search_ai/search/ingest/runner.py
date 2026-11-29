@@ -144,6 +144,7 @@ def _index_one(
         and item.sha256 == doc.content_sha256
         and (item.sha256 is not None) == read_content
         and item.visibility == doc.visibility  # een album dat privé wordt, moet ook privé worden in de index
+        and (src.kid_allowed and item.kid_safe) == doc.kid_safe  # een strengere keuring geldt meteen
     ):
         doc.source_etag, doc.source_mtime, doc.indexed_at = item.etag, item.mtime, now  # zelfde inhoud
         counts["documenten_ongewijzigd"] += 1
@@ -168,7 +169,8 @@ def _index_one(
     doc.classification = src.classification
     doc.visibility = item.visibility
     doc.owner_sub = src.owner_sub
-    doc.kid_safe = src.kid_allowed  # kid_allowed kan alleen bij een niet-gevoelige bron (database-CHECK)
+    # kid_allowed kan alleen bij een niet-gevoelige bron (database-CHECK); de adapter kan een item verder afschermen
+    doc.kid_safe = src.kid_allowed and item.kid_safe
     doc.provenance = {"adapter": src.kind, "index_run": str(run.id)}
     doc.indexed_at = now
     session.flush()

@@ -10,7 +10,8 @@ Regels (fail-closed):
    geen inhoud zonder ACL-regel: beheren ≠ meelezen (het toevoegen van zichzelf wordt geaudit).
 3. Documenten met ``visibility = 'owner'`` zijn alleen voor hun eigenaar (bv. privéfoto's van één Immich-gebruiker).
 4. **Kinderprofiel** (rol ``kind``, wint altijd van andere rollen): alleen bronnen met ``kid_allowed``, nooit
-   ``sensitive``, en alleen documenten die expliciet ``kid_safe`` zijn.
+   ``sensitive``, en alleen documenten die expliciet ``kid_safe`` zijn (Jellyfin: alleen een keuring tot en met 6 jaar,
+   zonder keuring nooit; ADR-0021).
 5. Een service-token heeft geen gebruikerscontext en krijgt nooit inhoud (zie ``require_user_context``).
 """
 

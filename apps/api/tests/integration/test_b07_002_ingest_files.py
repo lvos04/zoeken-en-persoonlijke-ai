@@ -20,6 +20,7 @@ from typing import Any
 import pytest
 from sqlalchemy import create_engine, select, text, update
 
+from search_ai.search import ingest
 from search_ai.search.models import Chunk, DocumentRef, Embedding, IndexRun, PrivacyConsent
 from search_ai.worker import Worker
 from tests.conftest import FakeHub, Shares, idem
@@ -206,7 +207,7 @@ def test_symlinks_and_unselected_share_are_never_read_or_sent_to_the_hub(
 
 
 def test_reindex_refused_without_consent_paused_or_without_adapter(
-    paired_client: Any, auth: Auth, shares: Shares
+    paired_client: Any, auth: Auth, shares: Shares, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client = paired_client
     draft = make_source(client, auth, str(shares.a))
@@ -219,7 +220,8 @@ def test_reindex_refused_without_consent_paused_or_without_adapter(
     # niet-beheerder mag geen ingest starten
     r = client.post("/search/v1/reindex", json={"source_id": draft["id"]}, headers=idem(auth("viewer", sub="user-a")))
     assert r.status_code == 403
-    # bronsoort zonder adapter (volgt in S-P5-12): eerlijk 501, geen run
+    # bronsoort zonder adapter (sinds S-P5-12 heeft elke soort er een; hier een uitgezette): eerlijk 501, geen run
+    monkeypatch.setitem(ingest.ADAPTERS, "jellyfin", None)
     body = {"kind": "jellyfin", "name": "Films", "base_url": "http://jellyfin.test:8096", "owner_sub": "user-a"}
     r = client.post("/search/v1/sources", json=body, headers=idem(admin(auth)))
     assert r.status_code == 201, r.text

@@ -17,10 +17,10 @@ from search_ai.search.models import SOURCE_KINDS
 from search_ai.search.paths import PathGuard
 
 
-def test_every_source_kind_has_a_registry_entry_and_only_jellyfin_is_not_built() -> None:
+def test_every_source_kind_has_a_registry_entry_and_all_are_built() -> None:
     assert tuple(ADAPTERS) == SOURCE_KINDS
-    assert [k for k, v in ADAPTERS.items() if v is not None] == ["files", "immich", "logs"]
-    assert STATUS_TEXT == "beschikbaar voor files, immich, logs; capability_unavailable voor jellyfin"
+    assert [k for k, v in ADAPTERS.items() if v is not None] == ["files", "immich", "jellyfin", "logs"]
+    assert STATUS_TEXT == "beschikbaar voor files, immich, jellyfin, logs"
 
 
 def test_log_chunks_keep_whole_lines_and_split_only_an_overlong_line() -> None:

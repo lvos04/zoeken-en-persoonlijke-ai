@@ -2,6 +2,14 @@
 
 ## Nog niet uitgebracht
 
+- **Jellyfin/Jelly Leon indexeren met kinderfilter (B07-002, EX36, ADR-0021).** De Jellyfin-adapter leest via
+  `GET /Items` (Jelly Leon 12.4) alleen titels, overzichten, genres, tags, jaar en leeftijdskeuring van films, series,
+  afleveringen en video's; nooit kijkstatus (`enableUserData=false`, geen `userId`), paden, mediastromen, personen of
+  afbeeldingen, en nooit een schrijvend verzoek. Gebruik een API-sleutel van de server (Dashboard → API-sleutels; een
+  sessietoken laat de server de apparaatactiviteit bijwerken), ingesteld met `PUT /search/v1/sources/{id}/api-key`;
+  de adapter stuurt hem alleen als `Authorization: MediaBrowser Token="…"`. Kinderprofielen vinden alleen items met
+  een keuring tot en met 6 jaar (bv. `AL`, `NL-6`, `G`, `TV-Y`); zonder of met een onbekende keuring is een item niet
+  kindveilig. Een aflevering zonder keuring erft die van haar serie.
 - **Indexeren van bestanden (B07-002, ADR-0018).** `POST /search/v1/reindex` zet voor een bestandsbron met actieve
   toestemming een run in de wachtrij (`202`; een lopende run wordt teruggegeven). De worker leest in kleine,
   hervatbare batches alleen tekstbestanden binnen de gekozen mappen, slaat binaire, te grote en via een symlink
