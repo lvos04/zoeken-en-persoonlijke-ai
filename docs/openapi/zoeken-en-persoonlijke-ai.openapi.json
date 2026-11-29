@@ -921,6 +921,25 @@
         ]
       }
     },
+    "/search/v1/export/settings": {
+      "get": {
+        "operationId": "export_settings_search_v1_export_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Instellingen exporteren (B07-006): bronnen, toestemming, leesrechten en bewaartermijnen; zonder geheimen en zonder index",
+        "tags": [
+          "zoeken (B07)"
+        ]
+      }
+    },
     "/search/v1/privacy/coverage": {
       "get": {
         "operationId": "privacy_coverage_search_v1_privacy_coverage_get",
@@ -939,6 +958,29 @@
           }
         },
         "summary": "Privacydekking: per bron toestemming, scopes, toegang en afgeleide data",
+        "tags": [
+          "zoeken (B07)"
+        ]
+      }
+    },
+    "/search/v1/privacy/report": {
+      "get": {
+        "operationId": "privacy_report_search_v1_privacy_report_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Privacy Report Search V1 Privacy Report Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Privacyrapport (B07-006) van de ingelogde gebruiker: eigen bronnen, scopes, afgeleide data en leesrecht",
         "tags": [
           "zoeken (B07)"
         ]

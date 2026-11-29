@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import shutil
 import subprocess
 from datetime import UTC, datetime
@@ -66,23 +67,20 @@ BACKUP_SCHEMA_ONLY_TABLES = (
 )
 
 
-def pre_upgrade_backup(settings: Settings, db: Database, backup_dir: Path, keep: int = 3) -> Path | None:
-    """``pg_dump -Fc`` vóór openstaande migraties (alleen als er al een schema is). Faalt nooit hard.
+def dump_database(settings: Settings, target: Path) -> bool:
+    """``pg_dump -Fc`` naar ``target`` zonder de inhoud van ``BACKUP_SCHEMA_ONLY_TABLES``; False bij een fout.
 
-    De dump bevat toestemming, ACL, bronnen, audit en koppeling, maar **niet** de inhoud van de afgeleide index, de
-    zoekgeschiedenis of spraaktranscripten (zie ``BACKUP_SCHEMA_ONLY_TABLES``). Na een herstel uit zo'n back-up is de
-    index leeg en moet opnieuw worden opgebouwd. Primaire gegevens staan nooit in deze database; die blijven bij hun
-    eigenaar (bestanden, Immich, Jellyfin).
+    De dump bevat de hele configuratie (bronnen, toestemming, ACL, audit): map 0700 en bestand 0600, ook tijdens het
+    schrijven (V-085). De eigenaar is de gebruiker van het proces (568 in de image).
     """
-    current = db.current_revision()
-    if current is None or current == head_revision(settings):
-        return None
-    if shutil.which("pg_dump") is None:
-        log.warning("pg_dump ontbreekt; geen back-up vóór upgrade")
-        return None
-    backup_dir.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    target = backup_dir / f"voor-upgrade-{current}-{stamp}.dump"
+    try:
+        target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        os.chmod(target.parent, 0o700)
+        target.unlink(missing_ok=True)
+        os.close(os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))  # pg_dump schrijft in dit 0600-bestand
+    except OSError as exc:
+        log.warning("back-upbestand niet aan te maken (%s)", type(exc).__name__)
+        return False
     parts = urlsplit(settings.database_url.replace("postgresql+psycopg://", "postgresql://"))
     host = parse_qs(parts.query).get("host", [parts.hostname or ""])[0]
     cmd = [
@@ -99,8 +97,30 @@ def pre_upgrade_backup(settings: Settings, db: Database, backup_dir: Path, keep:
     ]
     result = subprocess.run(cmd, capture_output=True, text=True, check=False)  # noqa: S603 (vaste argumenten)
     if result.returncode != 0:
-        log.warning("back-up vóór upgrade mislukt (code %s); migratie gaat door", result.returncode)
+        log.warning("pg_dump mislukt (code %s)", result.returncode)
         target.unlink(missing_ok=True)
+        return False
+    return True
+
+
+def pre_upgrade_backup(settings: Settings, db: Database, backup_dir: Path, keep: int = 3) -> Path | None:
+    """``pg_dump -Fc`` vóór openstaande migraties (alleen als er al een schema is). Faalt nooit hard.
+
+    De dump bevat toestemming, ACL, bronnen, audit en koppeling, maar **niet** de inhoud van de afgeleide index, de
+    zoekgeschiedenis of spraaktranscripten (zie ``BACKUP_SCHEMA_ONLY_TABLES``). Na een herstel uit zo'n back-up is de
+    index leeg en moet opnieuw worden opgebouwd. Primaire gegevens staan nooit in deze database; die blijven bij hun
+    eigenaar (bestanden, Immich, Jellyfin).
+    """
+    current = db.current_revision()
+    if current is None or current == head_revision(settings):
+        return None
+    if shutil.which("pg_dump") is None:
+        log.warning("pg_dump ontbreekt; geen back-up vóór upgrade")
+        return None
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    target = backup_dir / f"voor-upgrade-{current}-{stamp}.dump"
+    if not dump_database(settings, target):
+        log.warning("back-up vóór upgrade mislukt; migratie gaat door")
         return None
     dumps = sorted(backup_dir.glob("voor-upgrade-*.dump"))
     for old in dumps[:-keep]:

@@ -47,6 +47,7 @@ from .models import (
     IndexRun,
     IndexSource,
     PrivacyConsent,
+    Retention,
     SearchQuery,
     TranscriptRef,
 )
@@ -58,7 +59,7 @@ from .paths import (
     validate_patterns,
     validate_read_roots,
 )
-from .retention import keep_days
+from .retention import DEFAULT_KEEP_DAYS, keep_days
 
 CONSENT_TEXT_VERSION = "b07-toestemming-1"
 CONSENT_TEXT_NL = (
@@ -139,6 +140,25 @@ def derived_counts(session: Session, source_id: uuid.UUID) -> dict[str, int]:
         "embeddings": n(Embedding),
         "transcripten": n(TranscriptRef),
     }
+
+
+EMPTY_CHECKSUM = hashlib.sha256(b"").hexdigest()
+
+
+def derived_checksum(session: Session, source_id: uuid.UUID) -> str:
+    """SHA-256 over de gesorteerde sleutels (id + inhoudshash, nooit tekst) van alle afgeleide rijen van één bron.
+
+    Zelfde rijen geven dezelfde controlesom; geen rijen geeft ``EMPTY_CHECKSUM``. Zo bewijst een opschoonrun met één
+    vergelijking dat er niets over is, en legt hij vast welke verzameling er vóór het verwijderen stond.
+    """
+    queries = (
+        ("document", select(DocumentRef.id, DocumentRef.content_sha256).where(DocumentRef.source_id == source_id)),
+        ("chunk", select(Chunk.id, Chunk.text_sha256).where(Chunk.source_id == source_id)),
+        ("embedding", select(Embedding.id, Embedding.model_name).where(Embedding.source_id == source_id)),
+        ("transcript", select(TranscriptRef.id, TranscriptRef.kind).where(TranscriptRef.source_id == source_id)),
+    )
+    lines = sorted(f"{name}:{row[0]}:{row[1] or ''}\n" for name, q in queries for row in session.execute(q))
+    return hashlib.sha256("".join(lines).encode("ascii")).hexdigest()
 
 
 def history_refs(session: Session, source_id: uuid.UUID) -> int:
@@ -728,6 +748,7 @@ def purge_source(
     run = _new_run(principal, src, "purge", trace)
     session.add(run)
     before = derived_counts(session, src.id)
+    before_sum = derived_checksum(session, src.id)
     # Expliciet per tabel (naast ON DELETE CASCADE) zodat ook verweesde rijen met deze source_id verdwijnen.
     session.execute(delete(Embedding).where(Embedding.source_id == src.id))
     session.execute(delete(TranscriptRef).where(TranscriptRef.source_id == src.id))
@@ -742,13 +763,16 @@ def purge_source(
     )
     session.flush()
     after = derived_counts(session, src.id)
+    after_sum = derived_checksum(session, src.id)
     history_left = history_refs(session, src.id)
-    ok = all(v == 0 for v in after.values()) and history_left == 0
+    ok = all(v == 0 for v in after.values()) and history_left == 0 and after_sum == EMPTY_CHECKSUM
     run.status = "succeeded" if ok else "failed"
     run.finished_at = utcnow()
-    run.counts = {"verwijderd": before, "reden": reason}
+    run.counts = {"verwijderd": before, "controlesom_verwijderd": before_sum, "reden": reason}
     run.verification = {
         "na_verwijderen": after,
+        "controlesom_na": after_sum,
+        "controlesom_leeg": EMPTY_CHECKSUM,
         "zoekgeschiedenis_opgeschoond": history_left == 0,
         "leeg": ok,
         "gecontroleerd_op": iso(run.finished_at),
@@ -934,4 +958,107 @@ def coverage(session: Session, principal: Principal, settings: Settings) -> dict
         "zoekgeschiedenis_bewaren_dagen": keep_days(session, "search_query"),
         "items": items,
         "observed_at": iso(utcnow()),
+    }
+
+
+# ------------------------------------------------------------------ privacyrapport en export (B07-006)
+def privacy_report(session: Session, principal: Principal) -> dict[str, Any]:
+    """Rapport van één gebruiker over de eigen gegevens: bronnen, scopes, afgeleide data en wie leesrecht heeft.
+
+    Alleen bronnen met ``owner_sub`` = deze gebruiker en de eigen bewaarde zoekopdrachten; nooit inhoud (tekst,
+    paden van bestanden) en nooit iets van een andere eigenaar, ook niet voor een beheerder.
+    """
+    items = []
+    q = select(IndexSource).where(IndexSource.owner_sub == principal.subject)
+    for src in session.scalars(q.order_by(IndexSource.created_at, IndexSource.id)):
+        consent = active_consent(session, src.id)
+        items.append(
+            {
+                "id": str(src.id),
+                "name": src.name,
+                "kind": src.kind,
+                "status": src.status,
+                "toestemming": consent is not None,
+                "toestemming_sinds": iso(consent.granted_at) if consent else None,
+                "toestemming_tot": iso(consent.expires_at) if consent else None,
+                "scopes": active_scopes(session, src.id),
+                "afgeleide_data": derived_counts(session, src.id),
+                "leesrecht": [
+                    {"principal_type": a.principal_type, "principal_id": a.principal_id}
+                    for a in acl_entries(session, src.id)
+                ],
+                "purge_status": src.purge_status,
+                "verlaat_nas": False,
+            }
+        )
+    history = session.scalar(
+        select(func.count()).select_from(SearchQuery).where(SearchQuery.principal_sub == principal.subject)
+    )
+    return {
+        "gebruiker": principal.subject,
+        "bronnen": items,
+        "zoekgeschiedenis_bewaard": int(history or 0),
+        "zoekgeschiedenis_bewaren_dagen": keep_days(session, "search_query"),
+        "externe_ai": "capability_unavailable",
+        "observed_at": iso(utcnow()),
+    }
+
+
+EXPORT_FORMAT = "zoeken-en-persoonlijke-ai.instellingen"
+EXPORT_VERSION = 1
+
+
+def export_settings(session: Session) -> dict[str, Any]:
+    """Versieerbare export van de instellingen; deterministisch (zelfde stand = zelfde bytes).
+
+    Wel: bronnen, toestemming, scopes, leesrechten en bewaartermijnen. Niet: API-sleutels (alleen of er een is),
+    kluis, koppeling met de Hub en de index zelf (herbouwbaar uit de bronnen).
+    """
+    sources = []
+    for src in session.scalars(select(IndexSource).order_by(IndexSource.created_at, IndexSource.id)):
+        consent = active_consent(session, src.id)
+        sources.append(
+            {
+                "id": str(src.id),
+                "kind": src.kind,
+                "name": src.name,
+                "description": src.description,
+                "owner_sub": src.owner_sub,
+                "status": src.status,
+                "classification": src.classification,
+                "kid_allowed": src.kid_allowed,
+                "allowed_paths": list(src.allowed_paths or []),
+                "exclude_patterns": list(src.exclude_patterns or []),
+                "base_url": src.base_url,
+                "api_sleutel_ingesteld": src.credential_ref is not None,
+                "toestemming": None
+                if consent is None
+                else {
+                    "subject_sub": consent.subject_sub,
+                    "scopes": list(consent.scopes),
+                    "consent_text_version": consent.consent_text_version,
+                    "snapshot_sha256": consent.snapshot_sha256,
+                    "granted_at": iso(consent.granted_at),
+                    "expires_at": iso(consent.expires_at),
+                },
+                "scopes": active_scopes(session, src.id),
+                "leesrechten": [
+                    {"principal_type": a.principal_type, "principal_id": a.principal_id}
+                    for a in acl_entries(session, src.id)
+                ],
+            }
+        )
+    rules = session.scalars(select(Retention).order_by(Retention.scope, Retention.source_id))
+    return {
+        "formaat": EXPORT_FORMAT,
+        "versie": EXPORT_VERSION,
+        "toestemmingstekst_versie": CONSENT_TEXT_VERSION,
+        "bronnen": sources,
+        "bewaartermijnen": [
+            {"scope": r.scope, "source_id": str(r.source_id) if r.source_id else None, "keep_days": r.keep_days}
+            for r in rules
+        ],
+        "bewaartermijnen_standaard": dict(sorted(DEFAULT_KEEP_DAYS.items())),
+        "index": "niet_meegenomen_herbouwbaar",
+        "geheimen": "niet_meegenomen",
     }

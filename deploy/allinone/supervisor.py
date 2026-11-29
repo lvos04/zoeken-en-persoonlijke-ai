@@ -244,6 +244,10 @@ def prepare_dirs() -> None:
         os.chmod(DATA / "secrets", 0o700)
     except PermissionError:
         fail(f"{PGDATA} is niet van gebruiker {UID}; start de app als root of maak {UID} eigenaar van de dataset.")
+    try:
+        os.chmod(DATA / "backups", 0o700)  # dumps bevatten de configuratie (V-085)
+    except PermissionError:
+        log(f"WAARSCHUWING: rechten van {DATA / 'backups'} niet aan te passen (niet van gebruiker {UID})")
     prepare_socket_dir(root)
     probe = subprocess.run(
         [

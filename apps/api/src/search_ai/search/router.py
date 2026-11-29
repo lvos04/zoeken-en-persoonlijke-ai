@@ -629,6 +629,30 @@ def privacy_coverage(
     return service.coverage(session, principal, request.app.state.settings)
 
 
+@router.get(
+    "/privacy/report",
+    summary="Privacyrapport (B07-006) van de ingelogde gebruiker: eigen bronnen, scopes, afgeleide data en leesrecht",
+)
+def privacy_report(
+    session: Session = Depends(get_session), principal: Principal = Depends(require_user_context)
+) -> dict[str, Any]:
+    if principal.is_kid:
+        raise forbidden("kinderprofiel", "Een kinderprofiel heeft geen toegang tot het privacyrapport.")
+    return service.privacy_report(session, principal)
+
+
+@router.get(
+    "/export/settings",
+    summary="Instellingen exporteren (B07-006): bronnen, toestemming, leesrechten en bewaartermijnen; zonder geheimen "
+    "en zonder index",
+)
+def export_settings(session: Session = Depends(get_session), _p: Principal = Depends(require_admin)) -> JSONResponse:
+    return JSONResponse(
+        service.export_settings(session),
+        headers={"Content-Disposition": 'attachment; filename="zoeken-instellingen.json"', "Cache-Control": "no-store"},
+    )
+
+
 @router.get("/retention", summary="Bewaartermijnen (standaard: zoekgeschiedenis en transcripten niet bewaren)")
 def retention_view(session: Session = Depends(get_session), _p: Principal = Depends(require_admin)) -> dict[str, Any]:
     from .retention import DEFAULT_KEEP_DAYS, keep_days

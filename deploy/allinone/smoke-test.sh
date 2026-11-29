@@ -234,6 +234,7 @@ check "database-socket alleen voor gebruiker 568 (rechten 0700)" \
 check "andere gebruiker in de container kan de database niet bereiken" \
   "! docker exec -u nobody $NAME psql -h /tmp/search-ai-pg -U search_ai -d search_ai -tAc 'SELECT 1' > $WORK/nobody.txt 2>&1 && grep -q 'Permission denied' $WORK/nobody.txt"
 check "secrets-map 0700 en eigenaar 568" "[ \"\$(disk_mode root/secrets)\" = '700 568' ]"
+check "back-upmap 0700 en eigenaar 568 (V-085)" "[ \"\$(disk_mode root/backups)\" = '700 568' ]"
 check "geheimen 0600 en eigenaar 568" \
   "[ \"\$(disk_mode root/secrets/vault.key)\" = '600 568' ] && [ \"\$(disk_mode root/secrets/identity.ed25519)\" = '600 568' ]"
 check "geen lokale ontkoppelcode meer in de app-log (contract 1.3 §3.7)" "! log_has $NAME 'ontkoppelcode'"
