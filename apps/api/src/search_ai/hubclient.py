@@ -238,13 +238,13 @@ class GuardedTransport(httpx.HTTPTransport):
     """``httpx.HTTPTransport`` met ``GuardedBackend`` (TLS-servernaam blijft de hostnaam: httpcore gebruikt de
     oorsprong voor SNI en certificaatcontrole, niet het gekozen IP-adres)."""
 
-    def __init__(self, allow_loopback: bool = False) -> None:
+    def __init__(self, allow_loopback: bool = False, backend: GuardedBackend | None = None) -> None:
         super().__init__(trust_env=False)
         self._pool = httpcore.ConnectionPool(
             ssl_context=httpx.create_ssl_context(trust_env=False),
             max_connections=10,
             max_keepalive_connections=0,
-            network_backend=GuardedBackend(allow_loopback),
+            network_backend=backend or GuardedBackend(allow_loopback),
         )
 
 

@@ -102,6 +102,11 @@ class Settings:
     search_rate_limit: int = 60
     search_rate_window_s: float = 60.0
     search_statement_timeout_ms: int = 5000
+    # B07-005: optionele LOKALE taalmodel-app (standaard uit). Leeg = geen antwoord, alleen passages met bron.
+    # Alleen een adres op het eigen netwerk; een extern adres wordt geweigerd (search.qa.validate_local_llm_url).
+    local_llm_url: str | None = None
+    local_llm_model: str = ""
+    local_llm_timeout_s: float = 60.0
 
     @property
     def secrets_dir(self) -> Path:
@@ -135,6 +140,8 @@ class Settings:
             allow_loopback_hub=_bool(p + "ALLOW_LOOPBACK_HUB"),
             search_rate_limit=_int(p + "SEARCH_RATE_LIMIT", 60),
             search_statement_timeout_ms=_int(p + "SEARCH_STATEMENT_TIMEOUT_MS", 5000),
+            local_llm_url=_normalize_url(_opt(p + "LOCAL_LLM_URL")),
+            local_llm_model=_opt(p + "LOCAL_LLM_MODEL") or "",
             # nooit trager dan het contract toestaat: rotatieverzoek binnen 5 min, sleutelrotaties ≤ elke 15 min
             hub_self_check_s=float(min(240, max(1, _int(p + "HUB_SELF_CHECK_S", 240)))),
             key_rotation_poll_s=float(min(900, max(30, _int(p + "KEY_ROTATION_POLL_S", 600)))),

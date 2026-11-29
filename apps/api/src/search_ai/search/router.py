@@ -22,7 +22,7 @@ from ..idempotency import idempotency_key, run_idempotent
 from ..pagination import MAX_LIMIT, offset_page
 from ..security.auth import Principal, current_principal, require_admin, require_user_context
 from ..timeutil import iso, utcnow
-from . import acl, fulltext, ingest, service
+from . import acl, fulltext, ingest, qa, service
 from .ingest import runner
 from .models import AccessScope, IndexRun, IndexSource
 
@@ -581,6 +581,42 @@ def search(
         changed_after=changed_after,
         changed_before=changed_before,
         owner_sub=owner_sub,
+    )
+
+
+@router.get(
+    "/answer",
+    summary="Vraag-en-antwoord (B07-005): toegestane passages met bron en onzekerheid; een antwoord alleen met een "
+    "lokale taalmodel-app (standaard uit)",
+    responses={
+        422: {"description": "vraag_zonder_zoekwoorden of validation_error"},
+        429: {"description": "rate_limited: te veel vragen per gebruiker (met Retry-After)"},
+        501: {"description": "capability_unavailable (ai.external): indexdata verlaat de NAS niet"},
+        503: {"description": "dependency_unavailable (details.reason zoeken_tijdslimiet)"},
+    },
+)
+def answer(
+    request: Request,
+    q: str = Query(min_length=1, max_length=300, description="De vraag; wordt niet bewaard."),
+    limit: int = Query(default=5, ge=1, le=qa.MAX_PASSAGES, description="Hoeveel passages hooguit."),
+    processing: Literal["local", "external"] = Query(
+        default="local", description="Alleen 'local'. 'external' geeft 501: indexdata verlaat de NAS niet."
+    ),
+    session: Session = Depends(get_session),
+    principal: Principal = Depends(require_user_context),
+) -> dict[str, Any]:
+    request.app.state.search_limiter.check(principal.audit_id)
+    if processing != "local":
+        raise capability_unavailable(
+            "ai.external", "Externe AI-verwerking is niet beschikbaar: indexdata verlaat de NAS niet."
+        )
+    return qa.answer(
+        session,
+        principal,
+        q,
+        request.app.state.settings,
+        limit=limit,
+        transport=request.app.state.llm_transport,
     )
 
 

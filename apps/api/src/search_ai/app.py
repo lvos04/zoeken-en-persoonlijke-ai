@@ -42,7 +42,11 @@ log = logging.getLogger("search_ai")
 __all__ = ["MAX_BODY_BYTES", "create_app"]
 
 
-def create_app(settings: Settings | None = None, transport: httpx.BaseTransport | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    transport: httpx.BaseTransport | None = None,
+    llm_transport: httpx.BaseTransport | None = None,
+) -> FastAPI:
     settings = settings or Settings.from_env()
     created = ensure_secrets(settings.secrets_dir)
     if created:
@@ -116,6 +120,8 @@ def create_app(settings: Settings | None = None, transport: httpx.BaseTransport 
     app.state.vault = vault
     app.state.db = db
     app.state.hub = hub
+    # alleen tests zetten dit (taalmodel-simulator); anders kiest search.qa de lokaal-alleen-netwerklaag
+    app.state.llm_transport = llm_transport
     app.state.hub_link = store
     app.state.enrollment = enrollment
     app.state.key_rotation_trigger = trigger

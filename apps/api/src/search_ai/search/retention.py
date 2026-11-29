@@ -16,6 +16,8 @@ DEFAULT_KEEP_DAYS = {
     "index_run": 180,
     "audit_event": 365,
     "idempotency_record": 7,
+    # B07-005: vraag en antwoord worden nooit opgeslagen (geen tabel; de database-CHECK kent deze scope niet)
+    "qa_exchange": 0,
 }
 
 

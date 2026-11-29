@@ -80,6 +80,7 @@ def search(
     changed_after: datetime | None = None,
     changed_before: datetime | None = None,
     owner_sub: str | None = None,
+    record_history: bool = True,
 ) -> dict[str, Any]:
     query = q.strip()
     if not query:
@@ -203,7 +204,8 @@ def search(
             item["tijdcode"] = {"start_ms": r.start_ms, "eind_ms": r.end_ms}
         items.append(item)
 
-    days = keep_days(session, "search_query")
+    # vraag-en-antwoord (B07-005) bewaart de vraag nooit, ook niet als zoekgeschiedenis
+    days = keep_days(session, "search_query") if record_history else 0
     if days > 0:
         session.add(
             SearchQuery(

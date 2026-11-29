@@ -81,7 +81,8 @@ def discover(request: Request, _p: Principal = Depends(require_connector_reader)
             "search.fulltext": "beschikbaar (ACL vóór ranking; index leeg zolang ingest ontbreekt)",
             "search.ingest": "capability_unavailable",
             "search.semantic": "capability_unavailable",
-            "search.qa_citations": "capability_unavailable",
+            "search.qa_citations": "beschikbaar (passages met bron; een antwoord alleen met een lokale taalmodel-app, "
+            "standaard uit)",
             "voice": "capability_unavailable",
             "ai.external": "capability_unavailable (indexdata verlaat de NAS niet)",
         },
