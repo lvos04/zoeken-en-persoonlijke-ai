@@ -1,34 +1,70 @@
 """Full-text zoeken (PostgreSQL ``tsvector``) met de gebruikers-ACL in de ``WHERE`` — dus vóór ranking.
 
 De ingest (B07-002) vult de index voor bestandsbronnen; voor de andere bronsoorten zegt het antwoord eerlijk
-``capability_unavailable`` (``capabilities.ingest``). De hybride zoekmachine (B07-003: fuzzy + pgvector, filters op
-type/bron/datum/score) volgt.
-Semantisch zoeken zonder geïnstalleerd lokaal embeddingmodel → ``501 capability_unavailable``.
+``capability_unavailable`` (``capabilities.ingest``). Semantisch zoeken zonder geïnstalleerd lokaal embeddingmodel →
+``501 capability_unavailable``.
+
+**Paginering over een momentopname** (contract §5, S-P5-13): elke pagina noemt ``snapshot_id`` en het ``totaal``.
+De momentopname is een vingerafdruk van wie zoekt, de zoekvraag, de filters en per leesbare bron de bronversie en de
+nieuwste run (ingest of opschonen: id, status en aantal batches). Alle wijzigingen van de index lopen via zo'n run;
+een nieuwe (ook nog wachtende) run, een andere ACL of een andere filter geeft op een vervolgpagina 409
+``snapshot_changed`` (opnieuw beginnen). De ACL geldt op elke pagina opnieuw; filters komen er altijd bovenop.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from psycopg.errors import QueryCanceled
-from sqlalchemy import Float, and_, cast, func, select, text
+from sqlalchemy import Float, Select, and_, cast, func, select, text
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from ..errors import ApiError
-from ..pagination import decode_int_cursor, encode_cursor
+from ..pagination import decode_snapshot_cursor, encode_cursor
 from ..security.auth import Principal
 from ..timeutil import iso, utcnow
 from . import acl, rls
 from .ingest import STATUS_TEXT as INGEST_STATUS
-from .models import Chunk, DocumentRef, IndexSource, SearchQuery
+from .models import Chunk, DocumentRef, IndexRun, IndexSource, SearchQuery
 from .retention import keep_days
 
 TS_CONFIG = "simple"
-HEADLINE_OPTS = "MaxFragments=1,MaxWords=30,MinWords=8,StartSel=«,StopSel=»,FragmentDelimiter= … "
+MARK_START, MARK_END = "«", "»"
+HEADLINE_OPTS = f"MaxFragments=1,MaxWords=30,MinWords=8,StartSel={MARK_START},StopSel={MARK_END},FragmentDelimiter= … "
 MAX_QUERY_LEN = 300
+MAX_OFFSET = 10_000
+WHY_NL = {
+    "eigen_bron": "Dit komt uit een bron waarvan jij de eigenaar bent.",
+    "leesrecht": "Je hebt leesrecht op deze bron gekregen.",
+}
+
+
+def snapshot_id(session: Session, principal: Principal, query: str, filters: dict[str, Any]) -> str:
+    """Vingerafdruk van de momentopname (zelfde vorm als de Hub-catalogus: 20 hex-tekens van een SHA-256)."""
+    readable = select(acl.readable_sources(principal).subquery().c.id)
+    sources = session.execute(
+        select(IndexSource.id, IndexSource.version).where(IndexSource.id.in_(readable)).order_by(IndexSource.id)
+    ).all()
+    newest_runs = session.execute(
+        select(IndexRun.source_id, IndexRun.id, IndexRun.status, IndexRun.counts["batches"].astext)
+        .where(IndexRun.source_id.in_(readable))
+        .ext(distinct_on(IndexRun.source_id))
+        .order_by(IndexRun.source_id, IndexRun.created_at.desc(), IndexRun.id.desc())
+    ).all()
+    basis = {
+        "wie": [principal.subject, sorted(principal.roles)],
+        "vraag": query,
+        "filters": filters,
+        "bronnen": [[str(sid), version] for sid, version in sources],
+        "runs": [[str(sid), str(rid), status, batches] for sid, rid, status, batches in newest_runs],
+    }
+    return hashlib.sha256(json.dumps(basis, sort_keys=True, default=str).encode()).hexdigest()[:20]
 
 
 def search(
@@ -41,50 +77,94 @@ def search(
     limit: int,
     cursor: str | None,
     statement_timeout_ms: int = 5000,
+    changed_after: datetime | None = None,
+    changed_before: datetime | None = None,
+    owner_sub: str | None = None,
 ) -> dict[str, Any]:
     query = q.strip()
     if not query:
         raise ApiError(422, "lege_zoekvraag", "Vul een zoekterm in.")
     if len(query) > MAX_QUERY_LEN:
         raise ApiError(422, "zoekvraag_te_lang", f"De zoekvraag is te lang (max. {MAX_QUERY_LEN} tekens).")
-    offset = decode_int_cursor(cursor, maximum=10_000)
+    if changed_after is not None and changed_before is not None and changed_after >= changed_before:
+        raise ApiError(
+            422,
+            "validation_error",
+            "Het einde van de periode moet na het begin liggen.",
+            {"fouten": [{"veld": "changed_before", "probleem": "ligt niet na changed_after", "type": "value_error"}]},
+        )
+    offset, wanted = decode_snapshot_cursor(cursor, maximum=MAX_OFFSET)
+    filters = {
+        "source_id": str(source_id) if source_id else None,
+        "kind": kind,
+        "changed_after": iso(changed_after),
+        "changed_before": iso(changed_before),
+        "owner_sub": owner_sub,
+    }
 
     tsq = func.websearch_to_tsquery(TS_CONFIG, query)
     score = cast(func.ts_rank_cd(Chunk.tsv, tsq), Float).label("score")
-    stmt = (
+
+    def matching[*T](stmt: Select[*T]) -> Select[*T]:
+        stmt = (
+            # join op (id, source_id): de samengestelde sleutels (migratie 0002) houden chunk en document bij één bron
+            stmt.join(DocumentRef, and_(DocumentRef.id == Chunk.document_id, DocumentRef.source_id == Chunk.source_id))
+            .join(IndexSource, IndexSource.id == DocumentRef.source_id)
+            # ACL vóór ranking: alleen rijen die deze gebruiker mag zien komen bij ts_rank/ORDER BY/LIMIT/totaal.
+            .where(acl.document_condition(principal))
+            .where(Chunk.tsv.op("@@")(tsq))
+        )
+        # filters (B07 §1 "Filters") komen bovenop de ACL, nooit in plaats daarvan
+        if source_id is not None:
+            stmt = stmt.where(Chunk.source_id == source_id)
+        if kind is not None:
+            stmt = stmt.where(IndexSource.kind == kind)
+        if owner_sub is not None:
+            stmt = stmt.where(IndexSource.owner_sub == owner_sub)
+        # periode op de wijzigingsdatum in de bron; zonder bekende datum valt een document buiten elke periode
+        if changed_after is not None:
+            stmt = stmt.where(DocumentRef.source_mtime >= changed_after)
+        if changed_before is not None:
+            stmt = stmt.where(DocumentRef.source_mtime < changed_before)
+        return stmt
+
+    rows_stmt = matching(
         select(
             Chunk.id,
             Chunk.document_id,
             Chunk.source_id,
-            Chunk.ordinal,
             Chunk.start_ms,
             Chunk.end_ms,
             DocumentRef.title,
             DocumentRef.uri,
             DocumentRef.mime_type,
             DocumentRef.source_mtime,
+            DocumentRef.indexed_at,
             IndexSource.kind,
             IndexSource.name,
+            (IndexSource.owner_sub == principal.subject).label("own"),
             score,
             func.ts_headline(TS_CONFIG, Chunk.text, tsq, HEADLINE_OPTS).label("snippet"),
-        )
-        # join op (id, source_id): de samengestelde sleutels (migratie 0002) houden chunk en document bij één bron
-        .join(DocumentRef, and_(DocumentRef.id == Chunk.document_id, DocumentRef.source_id == Chunk.source_id))
-        .join(IndexSource, IndexSource.id == DocumentRef.source_id)
-        # ACL vóór ranking: alleen rijen die deze gebruiker mag zien komen bij ts_rank/ORDER BY/LIMIT.
-        .where(acl.document_condition(principal))
-        .where(Chunk.tsv.op("@@")(tsq))
+        ).select_from(Chunk)
     )
-    if source_id is not None:
-        stmt = stmt.where(Chunk.source_id == source_id)
-    if kind is not None:
-        stmt = stmt.where(IndexSource.kind == kind)
+    total_stmt = matching(select(func.count()).select_from(Chunk))
     # tijdlimiet (B07 §3) alleen voor deze transactie; een te zware zoekvraag geeft 503, nooit een half antwoord
     session.execute(text("SELECT set_config('statement_timeout', :ms, true)"), {"ms": str(int(statement_timeout_ms))})
     try:
+        # eerst de momentopname, dan de rijen: een wijziging daartussen maakt de vólgende pagina 409, nooit een gat
+        snapshot = snapshot_id(session, principal, query, filters)
+        if wanted is not None and wanted != snapshot:
+            raise ApiError(
+                409,
+                "snapshot_changed",
+                "De zoekresultaten zijn veranderd sinds de vorige pagina (nieuwe indexrun, ander leesrecht of andere "
+                "filter). Begin opnieuw.",
+                {"snapshot_id": snapshot},
+            )
         # dubbel slot: de WHERE hierboven én de rijbeveiliging van de querierol (I14-14-03)
         with rls.as_query_role(session, principal, statement_timeout_ms) as conn:
-            rows = conn.execute(stmt.order_by(score.desc(), Chunk.id).offset(offset).limit(limit + 1)).all()
+            rows = conn.execute(rows_stmt.order_by(score.desc(), Chunk.id).offset(offset).limit(limit + 1)).all()
+            total = int(conn.scalar(total_stmt) or 0)
             readable_count = int(
                 conn.scalar(select(func.count()).select_from(acl.readable_sources(principal).subquery())) or 0
             )
@@ -104,6 +184,7 @@ def search(
     rows = rows[:limit]
     items = []
     for r in rows:
+        why = "eigen_bron" if r.own else "leesrecht"
         item: dict[str, Any] = {
             "chunk_id": str(r.id),
             "document_id": str(r.document_id),
@@ -112,8 +193,10 @@ def search(
             "uri": r.uri,
             "mime_type": r.mime_type,
             "bron_gewijzigd": iso(r.source_mtime),
+            "laatst_geindexeerd": iso(r.indexed_at),
             "fragment": r.snippet,
             "score": round(float(r.score), 6),
+            "zichtbaar_omdat": {"reden": why, "uitleg_nl": WHY_NL[why]},
         }
         # Tijdcodes alleen als de bron ze heeft (B07-004): nooit verzinnen.
         if r.start_ms is not None:
@@ -128,7 +211,7 @@ def search(
                 roles=sorted(principal.roles),
                 query_text=query,
                 mode="fulltext",
-                filters={"source_id": str(source_id) if source_id else None, "kind": kind},
+                filters=filters,
                 result_count=len(items),
                 source_ids=sorted({i["bron"]["id"] for i in items}),
                 expires_at=utcnow() + timedelta(days=days),
@@ -138,7 +221,13 @@ def search(
     return {
         "mode": "fulltext",
         "items": items,
-        "next_cursor": encode_cursor(offset + limit) if has_more else None,
+        "totaal": total,
+        "snapshot_id": snapshot,
+        # verder dan MAX_OFFSET bladeren kan niet (de cursor zou 422 geven): maak de zoekvraag specifieker
+        "next_cursor": (
+            encode_cursor({"o": offset + limit, "s": snapshot}) if has_more and offset + limit <= MAX_OFFSET else None
+        ),
+        "fragment_markering": {"start": MARK_START, "eind": MARK_END},
         "doorzochte_bronnen": readable_count,
         "capabilities": {
             "fulltext": "beschikbaar",

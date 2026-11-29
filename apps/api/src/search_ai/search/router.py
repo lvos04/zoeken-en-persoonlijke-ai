@@ -527,8 +527,13 @@ def reindex(
 
 @router.get(
     "/search",
-    summary="Zoeken (full-text; ACL vóór ranking). Semantisch: 501 zonder lokaal model",
+    summary="Zoeken (full-text; ACL vóór ranking; gepagineerd over een momentopname). Semantisch: 501 zonder lokaal "
+    "model",
     responses={
+        409: {
+            "description": "snapshot_changed: de momentopname van de cursor bestaat niet meer (nieuwe indexrun, ander "
+            "leesrecht of andere filter); begin opnieuw zonder cursor. details.snapshot_id is de huidige"
+        },
         429: {"description": "rate_limited: te veel zoekopdrachten per gebruiker (met Retry-After)"},
         501: {"description": "capability_unavailable: semantisch/hybride zoeken zonder lokaal model"},
         503: {
@@ -541,9 +546,18 @@ def search(
     request: Request,
     q: str = Query(min_length=1, max_length=300),
     mode: Literal["fulltext", "semantic", "hybrid"] = "fulltext",
-    source_id: uuid.UUID | None = None,
-    kind: SourceKind | None = None,
-    cursor: str | None = None,
+    source_id: uuid.UUID | None = Query(default=None, description="Filter op één bron."),
+    kind: SourceKind | None = Query(default=None, description="Filter op bronsoort."),
+    owner_sub: Subject | None = Query(default=None, description="Filter op de eigenaar (Hub-sub) van de bron."),
+    changed_after: AwareDatetime | None = Query(
+        default=None, description="Periode: gewijzigd in de bron op of na dit moment (ISO-8601 met tijdzone)."
+    ),
+    changed_before: AwareDatetime | None = Query(
+        default=None, description="Periode: gewijzigd in de bron vóór dit moment (ISO-8601 met tijdzone)."
+    ),
+    cursor: str | None = Query(
+        default=None, description="next_cursor van de vorige pagina; hoort bij één momentopname (snapshot_id)."
+    ),
     limit: int = Query(default=20, ge=1, le=100),
     session: Session = Depends(get_session),
     principal: Principal = Depends(require_user_context),
@@ -564,6 +578,9 @@ def search(
         limit=limit,
         cursor=cursor,
         statement_timeout_ms=request.app.state.settings.search_statement_timeout_ms,
+        changed_after=changed_after,
+        changed_before=changed_before,
+        owner_sub=owner_sub,
     )
 
 

@@ -51,6 +51,24 @@ def decode_int_cursor(cursor: str | None, maximum: int | None = None) -> int:
     return value
 
 
+def decode_snapshot_cursor(cursor: str | None, maximum: int) -> tuple[int, str | None]:
+    """Cursor ``{"o": offset, "s": snapshot_id}`` (contract §5, paginering over een momentopname).
+
+    Ontbreekt hij → ``(0, None)``. Elke andere vorm (ook een oude offset-cursor of een leeg ``snapshot_id``) → 422.
+    """
+    if not cursor:
+        return 0, None
+    value = decode_cursor(cursor)
+    if not isinstance(value, dict) or set(value) != {"o", "s"}:
+        raise invalid_cursor()
+    offset, snapshot = value["o"], value["s"]
+    if type(offset) is not int or not 0 <= offset <= maximum:
+        raise invalid_cursor()
+    if not isinstance(snapshot, str) or not 0 < len(snapshot) <= 64:
+        raise invalid_cursor()
+    return offset, snapshot
+
+
 def offset_page(items: list[Any], cursor: str | None, limit: int) -> dict[str, Any]:
     start = decode_int_cursor(cursor)
     chunk = items[start : start + limit]

@@ -981,6 +981,7 @@
             }
           },
           {
+            "description": "Filter op één bron.",
             "in": "query",
             "name": "source_id",
             "required": false,
@@ -994,10 +995,12 @@
                   "type": "null"
                 }
               ],
+              "description": "Filter op één bron.",
               "title": "Source Id"
             }
           },
           {
+            "description": "Filter op bronsoort.",
             "in": "query",
             "name": "kind",
             "required": false,
@@ -1016,10 +1019,70 @@
                   "type": "null"
                 }
               ],
+              "description": "Filter op bronsoort.",
               "title": "Kind"
             }
           },
           {
+            "description": "Filter op de eigenaar (Hub-sub) van de bron.",
+            "in": "query",
+            "name": "owner_sub",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter op de eigenaar (Hub-sub) van de bron.",
+              "title": "Owner Sub"
+            }
+          },
+          {
+            "description": "Periode: gewijzigd in de bron op of na dit moment (ISO-8601 met tijdzone).",
+            "in": "query",
+            "name": "changed_after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Periode: gewijzigd in de bron op of na dit moment (ISO-8601 met tijdzone).",
+              "title": "Changed After"
+            }
+          },
+          {
+            "description": "Periode: gewijzigd in de bron vóór dit moment (ISO-8601 met tijdzone).",
+            "in": "query",
+            "name": "changed_before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Periode: gewijzigd in de bron vóór dit moment (ISO-8601 met tijdzone).",
+              "title": "Changed Before"
+            }
+          },
+          {
+            "description": "next_cursor van de vorige pagina; hoort bij één momentopname (snapshot_id).",
             "in": "query",
             "name": "cursor",
             "required": false,
@@ -1032,6 +1095,7 @@
                   "type": "null"
                 }
               ],
+              "description": "next_cursor van de vorige pagina; hoort bij één momentopname (snapshot_id).",
               "title": "Cursor"
             }
           },
@@ -1061,6 +1125,9 @@
             },
             "description": "Successful Response"
           },
+          "409": {
+            "description": "snapshot_changed: de momentopname van de cursor bestaat niet meer (nieuwe indexrun, ander leesrecht of andere filter); begin opnieuw zonder cursor. details.snapshot_id is de huidige"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -1081,7 +1148,7 @@
             "description": "dependency_unavailable (details.reason zoeken_tijdslimiet): de zoekopdracht duurde te lang en is afgebroken (met Retry-After)"
           }
         },
-        "summary": "Zoeken (full-text; ACL vóór ranking). Semantisch: 501 zonder lokaal model",
+        "summary": "Zoeken (full-text; ACL vóór ranking; gepagineerd over een momentopname). Semantisch: 501 zonder lokaal model",
         "tags": [
           "zoeken (B07)"
         ]
