@@ -556,3 +556,33 @@ Rood-bewijs: de nieuwe testmodule op de basiscommit faalt bij het importeren (`I
 'jellyfin'`, `1 error`). Mutatieproef: de runner weer `kid_safe = kid_allowed` laten zetten (zonder keuring per item)
 laat 2 tests falen (`2 failed, 25 passed`). NIET GEVALIDEERD: echte Jelly Leon- of Emby-server met de bibliotheek van
 de gebruiker.
+
+## S-P5-13 — paginering over een momentopname en filters (2026-11-29)
+
+Sim-getest op een lokale PostgreSQL 16 met pgvector, tijdelijke mappen en de Hub-simulator
+(`test_b07_003_snapshot.py`, 26 tests). `GET /search/v1/search` volgt contract §5 "Paginering over een
+momentopname": elke pagina noemt `snapshot_id` en `totaal`; de cursor draagt offset en `snapshot_id`. De
+momentopname is een vingerafdruk van de zoeker, de zoekvraag, de filters en per leesbare bron de bronversie en de
+nieuwste run (ingest of opschonen). Gedekt: twee pagina's met hetzelfde totaal en dezelfde momentopname, zonder
+dubbelen; een nieuwe run tussen pagina 1 en 2 (al wachtend en na afloop) geeft 409 `snapshot_changed` met het huidige
+`snapshot_id` in `details` en zonder resultaten; een andere zoekvraag of filter met dezelfde cursor ook; de cursor van
+een andere gebruiker geeft 409 en niets van die gebruiker; leesrecht ingetrokken tussen twee pagina's geeft 409 en
+daarna niets (de ACL geldt op elke pagina opnieuw). Filters bronsoort (`kind`), bron (`source_id`), periode
+(`changed_after`/`changed_before`, met tijdzone, op de wijzigingsdatum in de bron; zonder bekende datum valt een
+document buiten elke periode) en eigenaar (`owner_sub`) komen bovenop de ACL: een filter op een bron zonder leesrecht
+geeft een lege lijst (200, geen 403 en geen bronnaam). Per resultaat: fragment met markering (`fragment_markering`
+« »), bron, `laatst_geindexeerd` en `zichtbaar_omdat` (`eigen_bron` of `leesrecht`). Een kapotte cursor, een oude
+offset-cursor, een leeg of te lang `snapshot_id`, een tijd zonder tijdzone of een periode met einde vóór begin geeft
+422 `validation_error`, nooit 500.
+
+Rood-bewijs: de nieuwe tests op de basiscommit gaven `16 failed, 10 passed` (de 10 zijn kapotte cursorvormen die de oude
+code ook al weigerde). Mutatieproef, elke controle tijdelijk uitgeschakeld (runs niet in de momentopname,
+geen 409, leesbare bronnen niet in de momentopname, filters niet in de momentopname, geen eigenaarsfilter, geen
+periodebegin, reden altijd `leesrecht`): 7 van 7 laten een test falen. De ACL-`WHERE` weghalen laat de tests groen,
+omdat de rijbeveiliging van de querierol (S-P5-15) het tweede slot is.
+
+Vergelijking met de Hub (V-105, `ai-server-manager:apps/api/src/hub/routers/catalog.py`, functie `list_apps`):
+gelijk zijn de code 409 `snapshot_changed`, `details.snapshot_id` met de huidige momentopname en de vorm (20
+hex-tekens van een SHA-256). Verschil: een kapotte cursor geeft bij de Hub 400 `invalid_cursor`, hier 422
+`validation_error` (foutcatalogus contract 1.3 §5: ongeldige queryparameter). NIET GEVALIDEERD: zoektijd op de echte
+index van de NAS.
