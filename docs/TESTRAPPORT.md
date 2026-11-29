@@ -639,3 +639,23 @@ Rood-bewijs: de nieuwe testmodule op de basiscommit faalt bij het verzamelen (`1
 altijd `existing` en de controle `transcript_for_timecode` uit model en migratie halen laat 3 tests falen
 (`3 failed, 16 passed`). Spraakherkenning (B07-004 "video ASR opt-in") is niet gebouwd: geblokkeerd tot BG-06 en
 S-P5-20. NIET GEVALIDEERD (echte NAS): echte bibliotheek; spraakherkenning op video (model-app nodig).
+## S-P5-19 — opschoonbewijs, privacyrapport, export en herindexeren na herstel (2026-11-29)
+
+Sim-getest op een lokale PostgreSQL 16 met pgvector, tijdelijke mappen en de Hub-simulator
+(`test_b07_006_portabiliteit.py`, 6 tests; ADR-0024). De index wordt door de echte worker gevuld (geen simulatie).
+Gedekt: na intrekken en na `DELETE /index` staat in de run de controlesom van de verwijderde rijen en is
+`controlesom_na` gelijk aan `controlesom_leeg`; daarna is geen fragment van de bron vindbaar en zijn de bronbestanden
+byte-gelijk, en het bewijs noemt geen inhoud of bestandsnaam. Het privacyrapport van A noemt scopes, afgeleide data en
+wie leesrecht heeft (ook C); het rapport van B, van C (met leesrecht op A) en van een beheerder bevat niets van A;
+kinderprofiel 403, zonder token 401. De export bevat bronnen, toestemming, leesrechten en bewaartermijnen, maar niet de
+API-sleutel (ook niet de laatste 4), het Hub-token, een kluisverwijzing of fragmenttekst; twee exports zijn byte-gelijk;
+alleen een beheerder. Een dump via `dump_database` staat ook met umask 022 op map 0700 en bestand 0600; een mislukte
+dump laat geen bestand achter. Herstel: indexeren, kopie maken (volledige `pg_dump` en de back-up van de app zonder
+indexinhoud), daarna een nieuw bestand indexeren, de kopie in dezelfde database terugzetten (`pg_restore --clean`) en
+twee keer herindexeren: beide keren de documentset die de bron nu heeft, de tweede run maakt niets nieuw (zelfde
+fragmenten), nul dubbele fragmenten. De rooktest van de image controleert `/appdata/backups` op `700 568` (61 geslaagd).
+
+Rood-bewijs: de testmodule tegen de bron van de basiscommit 8ef2cce faalt bij het importeren (`1 error`). Mutaties,
+telkens `1 failed, 5 passed`: rapport zonder eigenaarfilter, export met de kluisverwijzing, controlesom niet in de run,
+dump als 0644, back-upmap niet 0700. Niet gebouwd: de modelwissel (BG-06/S-P5-14), import van een export en
+versleuteling van de dump. NIET GEVALIDEERD: herstel uit een ZFS-snapshot op de NAS.

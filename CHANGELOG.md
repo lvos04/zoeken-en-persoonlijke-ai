@@ -11,6 +11,14 @@
   tijdcode. Migratie 0005: `transcript_ref.origin` staat `machine_translation` toe en een fragment met tijdcodes hoort
   altijd bij een transcript van hetzelfde document (database-regels). Spraakherkenning op video is niet gebouwd
   (besluit BG-06 en S-P5-20 nodig).
+- **Opschoonbewijs, privacyrapport, export en herstel (B07-006, ADR-0024).** Een opschoonrun legt naast de tellingen
+  een controlesom vast van wat er verwijderd is (`counts.controlesom_verwijderd`) en bewijst met
+  `verification.controlesom_na` = `controlesom_leeg` dat er niets over is. `GET /search/v1/privacy/report` geeft
+  iedere gebruiker een rapport over de eigen bronnen (scopes, afgeleide data, wie leesrecht heeft), zonder inhoud en
+  zonder iets van anderen. `GET /search/v1/export/settings` (beheerder) exporteert bronnen, toestemming, leesrechten
+  en bewaartermijnen als versieerbaar JSON-bestand, zonder sleutels en zonder index (die is herbouwbaar). De
+  back-upmap `/appdata/backups` staat op 0700 en dumps op 0600. Na het terugzetten van een databasekopie geeft
+  herindexeren dezelfde documentset zonder dubbele fragmenten. De modelwissel volgt met S-P5-14 (BG-06).
 - **Vraag-en-antwoord met citaten (B07-005, ADR-0022).** `GET /search/v1/answer?q=…` geeft de passages die je mag
   zien (zelfde leesrecht en kinderfilter als zoeken) met bron, fragment, relevantie en een maat voor onzekerheid. Een
   antwoord komt alleen van een optionele lokale taalmodel-app op het eigen netwerk (`SEARCH_AI_LOCAL_LLM_URL`,
