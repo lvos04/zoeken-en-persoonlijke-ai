@@ -71,7 +71,7 @@ def client(app_factory: Callable[..., Any], fake_hub: FakeHub) -> Any:
     return c
 
 
-def jf_source(client: Any, auth: Auth, base: str) -> str:
+def jf_source(client: Any, auth: Auth, base: str, scopes: tuple[str, ...] = ("metadata.read",)) -> str:
     body = {"kind": "jellyfin", "name": "Films", "base_url": base, "owner_sub": "user-a", "kid_allowed": True}
     body["classification"] = "internal"  # gevoelig kan nooit voor kinderen
     r = client.post("/search/v1/sources", json=body, headers=idem(admin(auth)))
@@ -81,7 +81,7 @@ def jf_source(client: Any, auth: Auth, base: str) -> str:
         f"/search/v1/sources/{sid}/api-key", json={"api_key": KEY}, headers=idem(auth("viewer", sub="user-a"))
     )
     assert r.status_code == 200, r.text
-    assert consent(client, auth, sid, scopes=["metadata.read"]).status_code == 200
+    assert consent(client, auth, sid, scopes=list(scopes)).status_code == 200
     for who in (
         {"principal_type": "role", "principal_id": "kind"},
         {"principal_type": "user", "principal_id": "user-b"},

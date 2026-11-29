@@ -18,6 +18,7 @@ import json
 import uuid
 from datetime import datetime, timedelta
 from typing import Any
+from urllib.parse import quote
 
 from psycopg.errors import QueryCanceled
 from sqlalchemy import Float, Select, and_, cast, func, select, text
@@ -31,7 +32,7 @@ from ..security.auth import Principal
 from ..timeutil import iso, utcnow
 from . import acl, rls
 from .ingest import STATUS_TEXT as INGEST_STATUS
-from .models import Chunk, DocumentRef, IndexRun, IndexSource, SearchQuery
+from .models import Chunk, DocumentRef, IndexRun, IndexSource, SearchQuery, TranscriptRef
 from .retention import keep_days
 
 TS_CONFIG = "simple"
@@ -39,10 +40,33 @@ MARK_START, MARK_END = "«", "»"
 HEADLINE_OPTS = f"MaxFragments=1,MaxWords=30,MinWords=8,StartSel={MARK_START},StopSel={MARK_END},FragmentDelimiter= … "
 MAX_QUERY_LEN = 300
 MAX_OFFSET = 10_000
+# Elke herkomst heeft een label; een onbekende waarde geeft een fout in plaats van een resultaat zonder label.
+ORIGIN_LABEL_NL = {
+    "existing": "Bestaande ondertitel",
+    "asr_opt_in": "Spraakherkenning (opt-in)",
+    "machine_translation": "Machinevertaling",
+}
 WHY_NL = {
     "eigen_bron": "Dit komt uit een bron waarvan jij de eigenaar bent.",
     "leesrecht": "Je hebt leesrecht op deze bron gekregen.",
 }
+
+
+def player_link(kind: str, base_url: str | None, external_id: str) -> str | None:
+    """Deeplink naar het item in de webspeler van Jellyfin/Jelly Leon; het adres komt uit de broninstelling."""
+    if kind != "jellyfin" or not base_url or not external_id.startswith("item/"):
+        return None
+    return f"{base_url.rstrip('/')}/web/#/details?id={quote(external_id.removeprefix('item/'), safe='')}"
+
+
+def origin_view(kind: str, origin: str, language: str | None) -> dict[str, Any]:
+    return {
+        "soort": kind,
+        "waarde": origin,
+        "taal": language,
+        "machinevertaling": origin == "machine_translation",
+        "label_nl": ORIGIN_LABEL_NL[origin],
+    }
 
 
 def snapshot_id(session: Session, principal: Principal, query: str, filters: dict[str, Any]) -> str:
@@ -111,6 +135,11 @@ def search(
             # join op (id, source_id): de samengestelde sleutels (migratie 0002) houden chunk en document bij één bron
             stmt.join(DocumentRef, and_(DocumentRef.id == Chunk.document_id, DocumentRef.source_id == Chunk.source_id))
             .join(IndexSource, IndexSource.id == DocumentRef.source_id)
+            # herkomst van het fragment (B07-004); samengestelde sleutel: alleen een transcript van hetzelfde document
+            .outerjoin(
+                TranscriptRef,
+                and_(TranscriptRef.id == Chunk.transcript_id, TranscriptRef.document_id == Chunk.document_id),
+            )
             # ACL vóór ranking: alleen rijen die deze gebruiker mag zien komen bij ts_rank/ORDER BY/LIMIT/totaal.
             .where(acl.document_condition(principal))
             .where(Chunk.tsv.op("@@")(tsq))
@@ -137,12 +166,17 @@ def search(
             Chunk.start_ms,
             Chunk.end_ms,
             DocumentRef.title,
+            DocumentRef.external_id,
             DocumentRef.uri,
             DocumentRef.mime_type,
             DocumentRef.source_mtime,
             DocumentRef.indexed_at,
             IndexSource.kind,
             IndexSource.name,
+            IndexSource.base_url,
+            TranscriptRef.kind.label("tr_kind"),
+            TranscriptRef.origin.label("tr_origin"),
+            TranscriptRef.language.label("tr_language"),
             (IndexSource.owner_sub == principal.subject).label("own"),
             score,
             func.ts_headline(TS_CONFIG, Chunk.text, tsq, HEADLINE_OPTS).label("snippet"),
@@ -199,9 +233,15 @@ def search(
             "score": round(float(r.score), 6),
             "zichtbaar_omdat": {"reden": why, "uitleg_nl": WHY_NL[why]},
         }
-        # Tijdcodes alleen als de bron ze heeft (B07-004): nooit verzinnen.
+        # Tijdcodes alleen als de bron ze heeft (B07-004): nooit verzinnen. "Zoek moment": tijdcode + deeplink.
         if r.start_ms is not None:
             item["tijdcode"] = {"start_ms": r.start_ms, "eind_ms": r.end_ms}
+            link = player_link(r.kind, r.base_url, r.external_id)
+            if link is not None:
+                item["deeplink"] = link
+        # Fragment uit een ondertitel: altijd met herkomst; een machinevertaling heet in elk resultaat zo.
+        if r.tr_origin is not None:
+            item["herkomst"] = origin_view(r.tr_kind, r.tr_origin, r.tr_language)
         items.append(item)
 
     # vraag-en-antwoord (B07-005) bewaart de vraag nooit, ook niet als zoekgeschiedenis

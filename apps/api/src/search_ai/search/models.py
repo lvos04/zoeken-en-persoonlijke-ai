@@ -49,6 +49,8 @@ DB_SCOPES = ("metadata.read", "content.read", "embeddings.local", "transcripts.r
 ROLE_NAMES = ("admin", "operator", "viewer", "kind")
 RUN_KINDS = ("scan", "ingest", "purge", "reindex")
 RUN_STATUSES = ("queued", "running", "succeeded", "failed", "capability_unavailable")
+# Herkomst van een ondertitel/transcript (Δ-ZK-1): 'machine_translation' = machinevertaling uit Jelly Leon (F3).
+TRANSCRIPT_ORIGINS = ("existing", "asr_opt_in", "machine_translation")
 RETENTION_SCOPES = (
     "search_query",
     "index_run",
@@ -261,9 +263,19 @@ class Chunk(Base):
     char_end: Mapped[int | None] = mapped_column(Integer, nullable=True)
     start_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     end_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    # ondertitel/transcript waar dit fragment uit komt (B07-004); bepaalt de herkomst in elk zoekresultaat
+    transcript_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     __table_args__ = (
+        # (transcript_id, document_id) → transcript_ref(id, document_id): een fragment hangt alleen aan een
+        # transcript van zijn eigen document
+        ForeignKeyConstraint(
+            ["transcript_id", "document_id"], ["transcript_ref.id", "transcript_ref.document_id"], ondelete="CASCADE"
+        ),
+        # tijdcodes alleen uit een bestaand transcript: nooit verzonnen (B07-004)
+        CheckConstraint("start_ms IS NULL OR transcript_id IS NOT NULL", name="transcript_for_timecode"),
+        Index("ix_chunk_transcript_id", "transcript_id"),
         # (document_id, source_id) → document_ref(id, source_id): een chunk kan nooit aan een andere bron hangen dan
         # zijn document; de ACL (op document_ref.source_id) en de purge (op source_id) zien dus dezelfde bron.
         ForeignKeyConstraint(
@@ -375,8 +387,9 @@ class TranscriptRef(Base):
             ["document_id", "source_id"], ["document_ref.id", "document_ref.source_id"], ondelete="CASCADE"
         ),
         UniqueConstraint("document_id", "external_ref"),
+        UniqueConstraint("id", "document_id"),  # doel van de samengestelde FK van chunk.transcript_id
         CheckConstraint(_in("kind", ("subtitle", "transcript", "asr")), name="kind"),
-        CheckConstraint(_in("origin", ("existing", "asr_opt_in")), name="origin"),
+        CheckConstraint(_in("origin", TRANSCRIPT_ORIGINS), name="origin"),
         CheckConstraint("kind <> 'asr' OR origin = 'asr_opt_in'", name="asr_needs_opt_in"),
         Index("ix_transcript_ref_source_id", "source_id"),
     )

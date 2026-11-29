@@ -26,7 +26,7 @@ from ...security.auth import Principal
 from ...timeutil import utcnow
 from .. import service
 from ..models import Chunk, DocumentRef, Embedding, IndexRun, IndexSource, TranscriptRef
-from . import ADAPTERS, PROBLEM_TEXT_NL, Adapter, Candidate, Skipped, chunk_lines, chunk_text
+from . import ADAPTERS, PROBLEM_TEXT_NL, Adapter, Candidate, Skipped, chunk_cues, chunk_lines, chunk_text
 
 ACTIVE = ("queued", "running")
 MAX_LISTED = 200  # hooguit zoveel overgeslagen bestanden met naam per run (tellers blijven volledig)
@@ -121,6 +121,7 @@ def _index_one(
     read_content: bool,
     counts: dict[str, Any],
     skipped: list[dict[str, str]],
+    read_transcripts: bool = False,
 ) -> None:
     counts["bestanden_gezien"] += 1
     now = utcnow()
@@ -157,6 +158,7 @@ def _index_one(
         old = select(Chunk.id).where(Chunk.document_id == doc.id)
         session.execute(delete(Embedding).where(Embedding.chunk_id.in_(old)))
         session.execute(delete(Chunk).where(Chunk.document_id == doc.id))
+        session.execute(delete(TranscriptRef).where(TranscriptRef.document_id == doc.id))
         doc.version += 1
         counts["documenten_gewijzigd"] += 1
     doc.title = item.title[:500]
@@ -198,6 +200,39 @@ def _index_one(
             )
         )
         counts["fragmenten_nieuw"] += 1
+    if not read_transcripts:
+        return
+    ordinal = len(pieces)
+    for tr in item.transcripts:  # B07-004: tijdcodes alleen uit de bron, herkomst per transcript
+        ref = TranscriptRef(
+            id=uuid.uuid4(),
+            document_id=doc.id,
+            source_id=src.id,
+            kind=tr.kind,
+            origin=tr.origin,
+            language=tr.language,
+            external_ref=tr.external_ref[:1024],
+            has_timecodes=True,
+        )
+        session.add(ref)
+        session.flush()
+        cues = tuple((a, b, redact_document_text(t)) for a, b, t in tr.cues)
+        for start, end, piece in chunk_cues(cues, settings.ingest_chunk_chars):
+            session.add(
+                Chunk(
+                    document_id=doc.id,
+                    source_id=src.id,
+                    ordinal=ordinal,
+                    text=piece,
+                    text_sha256=hashlib.sha256(piece.encode("utf-8")).hexdigest(),
+                    start_ms=start,
+                    end_ms=end,
+                    transcript_id=ref.id,
+                )
+            )
+            ordinal += 1
+            counts["fragmenten_nieuw"] += 1
+        counts["ondertitels"] = int(counts.get("ondertitels", 0)) + 1
 
 
 def _complete_run(session: Session, src: IndexSource, run: IndexRun, adapter: Adapter, counts: dict[str, Any]) -> None:
@@ -288,6 +323,7 @@ def process_run(
                 stream = (c for c in adapter.candidates() if c.order > cursor)
             scopes = service.active_scopes(s, src.id)
             read_content = adapter.text_scope in scopes
+            read_transcripts = read_content and "transcripts.read" in scopes
             skipped = list(detail.get("overgeslagen") or [])
             batch_end = False
             for _ in range(max(1, settings.ingest_batch_files)):
@@ -295,7 +331,7 @@ def process_run(
                 if cand is None:
                     batch_end = True
                     break
-                _index_one(s, settings, src, run, adapter, cand, read_content, counts, skipped)
+                _index_one(s, settings, src, run, adapter, cand, read_content, counts, skipped, read_transcripts)
                 detail["cursor"] = cand.order
             counts["batches"] = int(counts.get("batches", 0)) + 1
             detail["overgeslagen"] = skipped

@@ -14,7 +14,7 @@ klassieke terugval.
 
 | ID | Wat zoeken zou moeten doen | Nodig voor (B03) | Besluit | Status 2026-11-09 | Zonder dit (terugval) |
 |---|---|---|---|---|---|
-| Δ-ZK-1 | B07 `transcript_ref.origin` krijgt de waarde `machine_translation`, zodat machinevertalingen uit Jelly Leon (F3) alleen met herkomst in de index komen | F3 → B07 (B03-049; P5) | geen eigen BG; volgt BG-19 (opslag en label "Machinevertaling"; open, golf 3) en BG-20 (automatisch vertalen standaard uit; open, P5) | open | machinevertalingen gaan niet naar B07; B07 sluit gemarkeerde externe sporen uit |
+| Δ-ZK-1 | B07 `transcript_ref.origin` krijgt de waarde `machine_translation`, zodat machinevertalingen uit Jelly Leon (F3) alleen met herkomst in de index komen | F3 → B07 (B03-049; P5) | geen eigen BG; volgt BG-19 (opslag en label "Machinevertaling"; open, golf 3) en BG-20 (automatisch vertalen standaard uit; open, P5) | gebouwd 2026-11-29 (S-P5-16, migratie 0005, ADR-0023; Sim-getest) | machinevertalingen gaan niet naar B07; B07 sluit gemarkeerde externe sporen uit |
 | Δ-ZK-2 | één canonieke itemtekst en gedeelde vectoren met `text_sha256`, zodat er één producent van itemvectoren voor mediametadata is | F2 P5 (B03-038; JLT-18) | **BG-06 open** (vóór P5); advies: voorlopig geen embeddings; komen ze er, dan maakt Jelly Leon ze en leest zoeken ze, met hetzelfde model | open | geen embeddings in Jelly Leon; aanbevelingen klassiek |
 | Δ-CONTRACT-MODEL (eigenaar: ai-server-manager; raakt zoeken) | contract legt vast welke optionele app embeddings en spraakherkenning levert, met **één** ASR-producent voor B03-008, B07-004, F4 (STT-taal) en F6 (transcripten); model-apps standaard zonder GPU of alleen op de UHD 770, nooit op de A310 | B03-059 (JLT-32), B03-079, B03-038; afstemming met B07-004 | **BG-06 open** (vóór P5); advies: één spraakproducent = Jelly Leon | open | klassieke terugval; taal "onbekend" |
 | Δ-CONTRACT-MT (eigenaar: ai-server-manager; raakt zoeken alleen indirect) | optionele app `mt` (vertaalmotor, standaard uit) in de apptabel; eventueel samen met het embeddingmodel geleverd | F3 3C (P5) | BG-18 open (vóór P5) | open | geen vertaling; sync en kwaliteitscontrole werken wel |
@@ -25,6 +25,9 @@ klassieke terugval.
   (`apps/api/src/search_ai/search/models.py:379`, migratie `0001_basisschema.py:545-550`, kolom `String(20)`). De nieuwe
   waarde past in de kolom maar vraagt een nieuwe migratie van de controle-constraint. De waarde is overal
   `machine_translation` (hoofdstuk 18, bindend); de ene keer `machine_translated` in het F3-hoofdstuk is rechtgezet.
+  Aanvulling 2026-11-29 (S-P5-16): migratie `0005_herkomst_machinevertaling.py` staat `machine_translation` toe;
+  de Jellyfin-adapter herkent het `MarkerTitle`-token "Machinevertaling" in de spoortitel en elk zoekresultaat uit
+  zo'n spoor heeft `herkomst.machinevertaling = true` en het label "Machinevertaling" (ADR-0023).
 - **Δ-ZK-2:** de bronsoort `jellyfin` heeft nu de mogelijkheden `metadata.read`, `transcripts.read` en
   `embeddings.local` (`apps/api/src/search_ai/search/service.py:81-82`). Valt BG-06 op "Jelly Leon maakt de
   itemvectoren", dan leest zoeken die via een gescopete leesroute in plaats van ze zelf te maken; nooit beide.

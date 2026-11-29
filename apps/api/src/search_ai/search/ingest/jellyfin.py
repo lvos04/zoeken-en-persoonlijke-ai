@@ -7,27 +7,35 @@
   ``X-Emby-Token`` werkt daar niet). Gebruik een API-sleutel van de server (Dashboard → API-sleutels): daarbij schrijft
   de server niets bij; een apparaat-/sessietoken laat de server ``DateLastActivity`` van dat apparaat bijwerken.
 - Nooit kijkstatus: ``enableUserData=false`` en zonder ``userId``; ``UserData`` in een antwoord wordt toch genegeerd
-  (witte lijst). Geen afspeelinformatie, paden, mediastromen, personen of afbeeldingen (V-110).
+  (witte lijst). Geen afspeelinformatie, paden, personen of afbeeldingen; van de mediastromen alleen de
+  ondertitelsporen (index, taal, titel) en alleen met ``transcripts.read`` (V-110).
 - Leeftijdskeuring → ``Document.kid_safe`` via ``kid_safe_rating``: alleen een keuring tot en met 6 jaar is kindveilig;
   geen of een onbekende keuring is NIET kindveilig. Een aflevering zonder eigen keuring erft die van haar serie.
 - Verbinden via ``HubClient``: dezelfde adrescontrole (ook na DNS), time-outs uit ``config.py``, geen redirects of proxy.
+- Ondertitels (B07-004, S-P5-16) alleen met scope ``transcripts.read``: ``fields=MediaStreams`` (de al bekende sporen;
+  nooit afspeelinformatie, dus geen analyse bij de server, V-110) en per extern tekstspoor
+  ``GET /Videos/{id}/{id}/Subtitles/{index}/Stream.json`` (``TrackEvents`` met begin- en eindtijd in ticks). Ingebedde
+  sporen niet: die laat de server eerst met ffmpeg uit het mediabestand halen. Een spoor met het ``MarkerTitle``-token
+  van Jelly Leon (F3) krijgt herkomst ``machine_translation`` (Δ-ZK-1). Sporen worden pas in ``load`` gelezen, per batch.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
+import json
 import logging
 import re
 from collections.abc import Iterator
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 import httpx
 
 from ...config import Settings
 from ...hubclient import HubClient, HubUrlError, validate_hub_url
 from ..models import IndexSource
-from . import Candidate, Document, Skipped
+from . import Candidate, Document, Skipped, Transcript
 from .immich import _Fail, _s, _when
 
 log = logging.getLogger(__name__)
@@ -38,6 +46,16 @@ PAGE_SIZE = 500
 ITEM_TYPES = ("Movie", "Series", "Episode", "MusicVideo", "Video")
 TYPE_NL = {"Movie": "Film", "Series": "Serie", "Episode": "Aflevering", "MusicVideo": "Muziekvideo", "Video": "Video"}
 LIST_MAX = 30  # hooguit zoveel genres/tags per item
+TICKS_PER_MS = 10_000
+TRACKS_MAX = 20  # hooguit zoveel ondertitelsporen per item
+CUES_MAX = 20_000  # hooguit zoveel regels per spoor
+# shortcut: vaste standaardwaarde van Jelly Leon F3 (B03 F3, instelling MarkerTitle); wijzigt de beheerder die op de
+# server, dan herkent de adapter de machinevertaling niet meer: dan een broninstelling hiervoor toevoegen (BG-19).
+MARKER_TITLE = "Machinevertaling"
+_MARKER = re.compile(rf"(?<![0-9A-Za-zÀ-ÿ]){MARKER_TITLE}(?![0-9A-Za-zÀ-ÿ])", re.IGNORECASE)
+_TAGS = re.compile(r"<[^>]{0,200}>|\{\\[^}]{0,200}\}")  # <i>…</i> en ASS-codes als {\an8}
+# fouten die de hele bron raken: de overige sporen van deze run worden niet meer gevraagd (opnieuw in de volgende run)
+_FATAL = ("sleutel_geweigerd", "sleutel_mist_recht", "bron_niet_bereikbaar", "bron_te_traag", "bron_overbelast")
 
 # Keuringen tot en met 6 jaar in elk ratingsysteem van Jellyfin waarin de tekst voorkomt
 # (Emby.Server.Implementations/Localization/Ratings/*.json, score <= 6; zelfde grens als JLT-11: MaxParentalRating 6).
@@ -75,21 +93,68 @@ def _ratings(row: dict[str, Any] | None) -> list[str]:
     return [r for r in (_s(row.get("OfficialRating")), _s(row.get("CustomRating"))) if r] if row else []
 
 
-class JellyfinAdapter:
-    text_scope = (
-        "metadata.read"  # bibliotheekmetadata is de te indexeren tekst; ondertitels (transcripts.read): S-P5-16
-    )
+def subtitle_tracks(row: dict[str, Any]) -> list[dict[str, Any]]:
+    """Externe tekstondertitels van een item uit ``MediaStreams`` (witte lijst: index, taal, herkomst)."""
+    streams = row.get("MediaStreams")
+    out: list[dict[str, Any]] = []
+    for st in streams if isinstance(streams, list) else []:
+        if not isinstance(st, dict) or st.get("Type") != "Subtitle":
+            continue
+        idx = st.get("Index")
+        if st.get("IsExternal") is not True or st.get("IsTextSubtitleStream") is not True:
+            continue  # ingebed of beeldondertitel: niet lezen (zie module-docstring)
+        if not isinstance(idx, int) or isinstance(idx, bool) or idx < 0:
+            continue
+        marked = any(_MARKER.search(_s(st.get(f))) for f in ("Title", "DisplayTitle"))
+        language = _s(st.get("Language"))[:16] or None
+        out.append({"index": idx, "taal": language, "herkomst": "machine_translation" if marked else "existing"})
+    return sorted(out, key=lambda t: t["index"])[:TRACKS_MAX]
 
-    def __init__(self, settings: Settings, src: IndexSource, key: str | None, client: HubClient | None = None) -> None:
+
+def parse_cues(data: Any) -> tuple[tuple[int, int, str], ...]:
+    """``TrackEvents`` → (begin_ms, eind_ms, tekst); een regel zonder geldig tijdpaar of zonder tekst valt weg."""
+    events = data.get("TrackEvents") if isinstance(data, dict) else None
+    out: list[tuple[int, int, str]] = []
+    for ev in events[:CUES_MAX] if isinstance(events, list) else []:
+        if not isinstance(ev, dict):
+            continue
+        a, b, text = ev.get("StartPositionTicks"), ev.get("EndPositionTicks"), ev.get("Text")
+        if not isinstance(a, int) or not isinstance(b, int) or isinstance(a, bool) or isinstance(b, bool):
+            continue
+        if not isinstance(text, str) or not 0 <= a <= b:
+            continue
+        clean = " ".join(_TAGS.sub(" ", text).split())
+        if clean:
+            out.append((a // TICKS_PER_MS, b // TICKS_PER_MS, clean))
+    return tuple(sorted(out))
+
+
+class JellyfinAdapter:
+    text_scope = "metadata.read"  # bibliotheekmetadata is de te indexeren tekst; ondertitels: transcripts.read
+
+    def __init__(
+        self,
+        settings: Settings,
+        src: IndexSource,
+        key: str | None,
+        client: HubClient | None = None,
+        *,
+        transcripts: bool = False,
+    ) -> None:
         self.settings = settings
         self.src = src
         self.key = key
         self.client = client or HubClient(settings)
+        self.transcripts = transcripts  # alleen met scope transcripts.read
         self.docs: dict[str, Document] = {}
+        self.tracks: dict[str, list[dict[str, Any]]] = {}
+        self.base = ""
+        self.unreachable = False
+        self.missed: dict[str, int] = {}  # niet gelezen ondertitelsporen per foutcode (tellers, geen namen)
         self.hidden = 0
         self.done = False
 
-    def _call(self, base: str, path: str, *, auth: bool = True) -> Any:
+    def _call(self, base: str, path: str, *, auth: bool = True, max_bytes: int | None = None) -> Any:
         headers = auth_headers(self.key) if auth and self.key else None
         try:
             resp = self.client.request("GET", base, path, headers=headers)  # nooit een andere methode
@@ -105,6 +170,8 @@ class JellyfinAdapter:
             raise _Fail("bron_overbelast")
         if resp.status_code != 200:
             raise _Fail("bron_fout")
+        if max_bytes is not None and len(resp.content) > max_bytes:
+            raise _Fail("te_groot")
         try:
             return resp.json()
         except ValueError as exc:
@@ -124,7 +191,7 @@ class JellyfinAdapter:
                 {
                     "recursive": "true",
                     "includeItemTypes": ",".join((*ITEM_TYPES, "Season")),  # seizoen alleen voor de keuring
-                    "fields": "Overview,Genres,Tags,CustomRating",
+                    "fields": "Overview,Genres,Tags,CustomRating" + (",MediaStreams" if self.transcripts else ""),
                     "enableUserData": "false",
                     "enableImages": "false",
                     "sortBy": "DateCreated,SortName",
@@ -191,7 +258,13 @@ class JellyfinAdapter:
         text = "\n".join(x for x in lines if x)
         raw = text.encode("utf-8")
         key = "item/" + iid
-        etag = hashlib.sha256(f"{kid_safe}\x00{name}\x00{text}".encode()).hexdigest()[:40]
+        basis = f"{kid_safe}\x00{name}\x00{text}"
+        if self.transcripts and kind != "Series":
+            # shortcut: de ETag volgt de lijst sporen, niet hun inhoud (de server geeft geen hash of datum per spoor);
+            # een ander bestand onder hetzelfde spoor wordt pas gezien als de metadata of de sporen wijzigen
+            self.tracks[key] = subtitle_tracks(row)
+            basis += "\x00ondertitels\x00" + json.dumps(self.tracks[key], sort_keys=True)
+        etag = hashlib.sha256(basis.encode()).hexdigest()[:40]
         self.docs[key] = Document(
             key=key,
             title=name,
@@ -214,6 +287,7 @@ class JellyfinAdapter:
             )
         except HubUrlError:
             return "adres_ongeldig"
+        self.base = base
         try:
             self._fetch(base)
         except _Fail as exc:
@@ -231,9 +305,38 @@ class JellyfinAdapter:
         return self.done
 
     def skipped(self) -> dict[str, int]:
-        return {"niet_zichtbaar": self.hidden}
+        return {"niet_zichtbaar": self.hidden, **{f"ondertitel_{k}": n for k, n in self.missed.items()}}
 
     def load(self, candidate: Candidate, *, read_content: bool) -> Document:
         if not read_content:
             raise Skipped("geen_metadata_scope")
-        return self.docs[candidate.key]
+        doc = self.docs[candidate.key]
+        tracks = self.tracks.get(candidate.key)
+        if not tracks:
+            return doc
+        found: list[Transcript] = []
+        missed = 0
+        iid = quote(candidate.key.removeprefix("item/"), safe="")
+        for t in tracks:
+            if self.unreachable:
+                self.missed["niet_gevraagd"] = self.missed.get("niet_gevraagd", 0) + 1
+                missed += 1
+                continue
+            # shortcut: de eerste mediabron heeft in Jellyfin de id van het item; andere versies worden niet gelezen
+            path = f"/Videos/{iid}/{iid}/Subtitles/{t['index']}/Stream.json"
+            try:
+                cues = parse_cues(self._call(self.base, path, max_bytes=self.settings.ingest_max_file_bytes))
+            except _Fail as exc:
+                # nooit Skipped: dan zou het item aan het eind van de run als verdwenen gelden
+                self.unreachable = self.unreachable or exc.code in _FATAL  # niet bij elk volgend spoor opnieuw wachten
+                self.missed[exc.code] = self.missed.get(exc.code, 0) + 1
+                missed += 1
+                continue
+            if cues:
+                ref = f"ondertitel/{t['index']}"
+                found.append(Transcript(external_ref=ref, origin=t["herkomst"], language=t["taal"], cues=cues))
+        payload = json.dumps([dataclasses.astuple(t) for t in found]).encode()
+        sha = hashlib.sha256((doc.text or "").encode() + b"\x00" + payload).hexdigest()
+        # een spoor dat nu niet te lezen was: andere ETag, zodat de volgende run het opnieuw probeert
+        etag = doc.etag + ("-onvolledig" if missed else "")
+        return dataclasses.replace(doc, transcripts=tuple(found), sha256=sha, etag=etag)

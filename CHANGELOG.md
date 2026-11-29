@@ -2,6 +2,15 @@
 
 ## Nog niet uitgebracht
 
+- **Ondertitels doorzoeken met tijdcode en herkomst "machinevertaling" (B07-004, Δ-ZK-1, ADR-0023).** Met de scope
+  `transcripts.read` leest de Jellyfin-adapter de bestaande externe tekstondertitels van een item
+  (`GET /Videos/{id}/{id}/Subtitles/{index}/Stream.json`, alleen lezen; ingebedde en beeldondertitels niet). Een
+  zoekresultaat uit een ondertitel geeft "Zoek moment": `tijdcode` (`start_ms`, `eind_ms`), een `deeplink` naar het
+  item in de webclient (adres uit de broninstelling) en altijd `herkomst`; een spoor met het token
+  `Machinevertaling` heet in elk resultaat "Machinevertaling". Media zonder ondertitel geven een resultaat zonder
+  tijdcode. Migratie 0005: `transcript_ref.origin` staat `machine_translation` toe en een fragment met tijdcodes hoort
+  altijd bij een transcript van hetzelfde document (database-regels). Spraakherkenning op video is niet gebouwd
+  (besluit BG-06 en S-P5-20 nodig).
 - **Vraag-en-antwoord met citaten (B07-005, ADR-0022).** `GET /search/v1/answer?q=…` geeft de passages die je mag
   zien (zelfde leesrecht en kinderfilter als zoeken) met bron, fragment, relevantie en een maat voor onzekerheid. Een
   antwoord komt alleen van een optionele lokale taalmodel-app op het eigen netwerk (`SEARCH_AI_LOCAL_LLM_URL`,

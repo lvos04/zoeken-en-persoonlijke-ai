@@ -32,6 +32,17 @@ class Candidate:
 
 
 @dataclass(frozen=True)
+class Transcript:
+    """Een bestaande ondertitel bij een media-item (B07-004): alleen tekst met de tijdcodes van de bron zelf."""
+
+    external_ref: str  # stabiele verwijzing binnen het document (bv. ``ondertitel/3``), nooit een pad
+    origin: str  # TRANSCRIPT_ORIGINS: 'existing' of 'machine_translation'
+    language: str | None
+    cues: tuple[tuple[int, int, str], ...]  # (begin_ms, eind_ms, tekst), oplopend; altijd een volledig paar
+    kind: str = "subtitle"
+
+
+@dataclass(frozen=True)
 class Document:
     key: str
     title: str
@@ -43,6 +54,7 @@ class Document:
     size: int
     visibility: str = "source"  # 'owner': alleen de eigenaar van de bron vindt dit document (bv. een privé-album)
     kid_safe: bool = True  # False: nooit voor een kinderprofiel (bv. Jellyfin-item zonder keuring tot en met 6 jaar)
+    transcripts: tuple[Transcript, ...] = ()  # alleen met scope transcripts.read
 
 
 class Skipped(Exception):
@@ -87,10 +99,12 @@ def _immich(settings: Settings, src: IndexSource, session: Session) -> Adapter:
 
 
 def _jellyfin(settings: Settings, src: IndexSource, session: Session) -> Adapter:
+    from ..service import active_scopes
     from .immich import api_key
     from .jellyfin import JellyfinAdapter
 
-    return JellyfinAdapter(settings, src, api_key(settings, session, src))
+    wanted = "transcripts.read" in active_scopes(session, src.id)  # zonder die scope geen enkel ondertitelverzoek
+    return JellyfinAdapter(settings, src, api_key(settings, session, src), transcripts=wanted)
 
 
 # Eén regel per SOURCE_KINDS (unit-test). None = (nog) niet gebouwd: herindexeren geeft eerlijk 501.
@@ -120,6 +134,32 @@ PROBLEM_TEXT_NL = {
     "antwoord_onleesbaar": "Het antwoord van de bron had een onverwachte vorm; er is niets verwijderd.",
     "versie_niet_ondersteund": "Deze versie van de bron-app wordt (nog) niet ondersteund; er is niets gelezen.",
 }
+
+
+CUE_SPAN_MS = 10_000  # een fragment beslaat hooguit zoveel tijd: "Zoek moment" landt hooguit zo ver vóór de regel
+
+
+def chunk_cues(
+    cues: tuple[tuple[int, int, str], ...], size: int, span_ms: int = CUE_SPAN_MS
+) -> list[tuple[int, int, str]]:
+    """Ondertitels: opeenvolgende regels samen tot ``size`` tekens en ``span_ms`` tijd; de tijden komen uit de regels."""
+    if size <= 0:
+        raise ValueError("ongeldige fragmentgrootte")
+    out: list[tuple[int, int, str]] = []
+    start = end = -1
+    parts: list[str] = []
+    for a, b, text in cues:
+        if parts and (len(" ".join(parts)) + 1 + len(text) > size or a - start > span_ms):
+            out.append((start, end, " ".join(parts)))
+            parts = []
+        if not parts:
+            start, end = a, b
+        parts.append(text[:size])
+        end = max(end, b)
+    if parts:
+        out.append((start, end, " ".join(parts)))
+    return out
+
 
 _MISSING = ", ".join(k for k, v in ADAPTERS.items() if v is None)
 STATUS_TEXT = "beschikbaar voor " + ", ".join(k for k, v in ADAPTERS.items() if v is not None)
