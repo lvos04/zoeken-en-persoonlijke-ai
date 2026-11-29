@@ -9,7 +9,7 @@
   sessietoken laat de server de apparaatactiviteit bijwerken), ingesteld met `PUT /search/v1/sources/{id}/api-key`;
   de adapter stuurt hem alleen als `Authorization: MediaBrowser Token="…"`. Kinderprofielen vinden alleen items met
   een keuring tot en met 6 jaar (bv. `AL`, `NL-6`, `G`, `TV-Y`); zonder of met een onbekende keuring is een item niet
-  kindveilig. Een aflevering zonder keuring erft die van haar serie.
+  kindveilig. Een aflevering is alleen kindveilig als ook haar seizoen en serie een veilige keuring hebben.
 - **Indexeren van bestanden (B07-002, ADR-0018).** `POST /search/v1/reindex` zet voor een bestandsbron met actieve
   toestemming een run in de wachtrij (`202`; een lopende run wordt teruggegeven). De worker leest in kleine,
   hervatbare batches alleen tekstbestanden binnen de gekozen mappen, slaat binaire, te grote en via een symlink

@@ -557,6 +557,14 @@ Rood-bewijs: de nieuwe testmodule op de basiscommit faalt bij het importeren (`I
 laat 2 tests falen (`2 failed, 25 passed`). NIET GEVALIDEERD: echte Jelly Leon- of Emby-server met de bibliotheek van
 de gebruiker.
 
+Herstel na review (R-VEILIG-1, 30 tests): een aflevering is alleen kindveilig als aflevering, seizoen én serie alle
+een veilige keuring hebben. Het kinderprofiel vindt niet: een TV-G-aflevering ("kikker") in een serie TV-MA met
+`CustomRating` 16, een aflevering in een seizoen met `CustomRating` 16, een TV-Y-aflevering in een TV-MA-serie, en
+afleveringen waarvan serie of seizoen ontbreekt of de serie geen keuring heeft; de volwassene vindt ze wel. Seizoenen
+worden alleen gelezen (zelfde `GET /Items`, `enableUserData=false`, nul schrijfverzoeken) en niet geïndexeerd. Verder:
+een lege pagina vóór het totaal verwijdert niets, en bij 401/403/500 staat de sleutel nooit in de run of de logs
+(caplog). Rood-bewijs: met de oude `jellyfin.py` falen de keuringstest en de lege-paginatest (`2 failed, 28 passed`).
+
 ## S-P5-13 — paginering over een momentopname en filters (2026-11-29)
 
 Sim-getest op een lokale PostgreSQL 16 met pgvector, tijdelijke mappen en de Hub-simulator

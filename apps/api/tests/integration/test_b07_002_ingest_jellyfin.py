@@ -8,6 +8,7 @@ Jellyfin-, Jelly Leon- of Emby-server.
 from __future__ import annotations
 
 import importlib.util
+import logging
 import socket
 import sys
 import threading
@@ -110,9 +111,11 @@ def library(sim: Any) -> None:
         item("m4", "Piraten van de baai", rating="PG", Overview="Zeerovers", Tags=["piraat"]),
         item("m5", "Strenge eigen keuring", rating="G", CustomRating="16", Overview="Eigen keuring wint"),
         item("s1", "Dierenvriendjes", kind="Series", rating="TV-Y", Overview="Serie voor peuters"),
-        item("e1", "Aflevering olifant", kind="Episode", SeriesId="s1", SeriesName="Dierenvriendjes"),
+        item("z1", "Seizoen 1", kind="Season", SeriesId="s1"),  # geen document; erft TV-Y van de serie
+        item("e1", "Aflevering olifant", kind="Episode", SeriesId="s1", SeasonId="z1", SeriesName="Dierenvriendjes"),
         item("s2", "Nachtdienst", kind="Series", rating="TV-MA"),
-        item("e2", "Aflevering nacht", kind="Episode", SeriesId="s2", SeriesName="Nachtdienst"),
+        item("z2", "Seizoen 1", kind="Season", SeriesId="s2"),
+        item("e2", "Aflevering nacht", kind="Episode", SeriesId="s2", SeasonId="z2", SeriesName="Nachtdienst"),
         item("x1", "Muziekmap", kind="MusicAlbum", rating="G"),  # geen geïndexeerd type
     ]
 
@@ -206,6 +209,78 @@ def test_paging_reads_everything_and_a_library_change_mid_run_deletes_nothing(
     # volgende volledige run ruimt wel op
     last = ingest(client, auth, fake_hub, sid)
     assert last["counts"]["documenten_verwijderd"] == 2
+
+
+# ------------------------------------------------------------------ R-VEILIG-1: keuring van aflevering, seizoen én serie
+def test_episode_is_kid_safe_only_if_episode_season_and_series_all_are(
+    client: Any, auth: Auth, fake_hub: FakeHub, jf: tuple[Any, str]
+) -> None:
+    sim, base = jf
+    ep = "Episode"
+    sim.items = [
+        # reviewtest: serie voor volwassenen afgeschermd met een eigen keuring, aflevering zelf TV-G
+        item("s1", "Vijver", kind="Series", rating="TV-MA", CustomRating="16"),
+        item("z1", "Seizoen 1", kind="Season", SeriesId="s1"),
+        item("e1", "Aflevering kikker", kind=ep, rating="TV-G", SeriesId="s1", SeasonId="z1"),
+        # seizoen met een eigen keuring voor volwassenen in een kinderserie
+        item("s2", "Boerderij", kind="Series", rating="TV-Y"),
+        item("z2", "Seizoen 2", kind="Season", SeriesId="s2", CustomRating="16"),
+        item("e2", "Aflevering koe", kind=ep, rating="TV-Y", SeriesId="s2", SeasonId="z2"),
+        # aflevering TV-Y in een TV-MA-serie zonder eigen serie-keuring
+        item("s3", "Nachtclub", kind="Series", rating="TV-MA"),
+        item("z3", "Seizoen 1", kind="Season", SeriesId="s3"),
+        item("e3", "Aflevering eend", kind=ep, rating="TV-Y", SeriesId="s3", SeasonId="z3"),
+        # serie of seizoen niet gelezen, of serie zonder keuring: niet kindveilig
+        item("e4", "Aflevering zwaan", kind=ep, rating="TV-Y", SeriesId="weg", SeasonId="z1"),
+        item("s5", "Bos", kind="Series", rating="TV-Y"),
+        item("e5", "Aflevering uil", kind=ep, rating="TV-Y", SeriesId="s5", SeasonId="weg"),
+        item("s6", "Zonder keuring", kind="Series", rating=None),
+        item("z6", "Seizoen 1", kind="Season", SeriesId="s6"),
+        item("e6", "Aflevering mol", kind=ep, rating="TV-Y", SeriesId="s6", SeasonId="z6"),
+        # alles veilig: wel vindbaar
+        item("s7", "Wei", kind="Series", rating="TV-Y"),
+        item("z7", "Seizoen 1", kind="Season", SeriesId="s7", OfficialRating="TV-G"),
+        item("e7", "Aflevering lam", kind=ep, rating="TV-G", SeriesId="s7", SeasonId="z7"),
+    ]
+    sid = jf_source(client, auth, base)
+    assert ingest(client, auth, fake_hub, sid)["status"] == "succeeded"
+    for q in ("kikker", "koe", "eend", "zwaan", "uil", "mol"):
+        assert titles(client, auth, q, "kind-1", "kind") == [], q
+        assert titles(client, auth, q, "user-b") != [], q  # volwassene vindt ze wel
+    assert titles(client, auth, "lam", "kind-1", "kind") == ["Aflevering lam"]
+    # seizoenen zijn geen document; ook seizoenen worden alleen gelezen zonder kijkstatus
+    with client.app.state.db.sessions() as s:
+        keys = set(s.scalars(select(DocumentRef.external_id).where(DocumentRef.source_id == uuid.UUID(sid))))
+    assert not any(k.startswith("item/z") for k in keys)
+    assert "Season" in sim.requests[-1]["query"]["includeItemTypes"].split(",")
+    assert sim.writes() == []
+
+
+def test_key_never_in_logs_or_run_on_any_failure(
+    client: Any, auth: Auth, fake_hub: FakeHub, jf: tuple[Any, str], caplog: pytest.LogCaptureFixture
+) -> None:
+    sim, base = jf
+    library(sim)
+    sid = jf_source(client, auth, base)
+    caplog.set_level(logging.DEBUG)
+    for status, code in ((401, "sleutel_geweigerd"), (403, "sleutel_mist_recht"), (500, "bron_fout")):
+        sim.fault = status
+        last = ingest(client, auth, fake_hub, sid)
+        assert last["status"] == "failed" and last["error_code"] == code
+        assert KEY not in str(last)
+    assert KEY not in caplog.text and KEY[-12:] not in caplog.text
+
+
+def test_empty_page_before_the_total_is_not_a_complete_run(
+    client: Any, auth: Auth, fake_hub: FakeHub, jf: tuple[Any, str]
+) -> None:
+    sim, base = jf
+    sim.items = [item(f"m{i}", f"Film nummer {i}", rating="AL") for i in range(3)]
+    sid = jf_source(client, auth, base)
+    assert ingest(client, auth, fake_hub, sid)["counts"]["documenten_nieuw"] == 3
+    sim.empty_pages_from = 1  # server geeft na het eerste item lege pagina's terwijl het totaal 3 blijft
+    last = ingest(client, auth, fake_hub, sid)
+    assert last["counts"]["documenten_verwijderd"] == 0 and last["counts"]["verwijderen_overgeslagen"] is True
 
 
 # ------------------------------------------------------------------ negatief: verkeerde kop, versie

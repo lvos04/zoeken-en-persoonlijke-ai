@@ -70,6 +70,11 @@ def _strings(value: Any) -> list[str]:
     return [x for x in (_s(v) for v in value[:LIST_MAX]) if x] if isinstance(value, list) else []
 
 
+def _ratings(row: dict[str, Any] | None) -> list[str]:
+    """Officiële en eigen keuring (Jellyfin laat de eigen voorgaan; beide moeten veilig zijn)."""
+    return [r for r in (_s(row.get("OfficialRating")), _s(row.get("CustomRating"))) if r] if row else []
+
+
 class JellyfinAdapter:
     text_scope = (
         "metadata.read"  # bibliotheekmetadata is de te indexeren tekst; ondertitels (transcripts.read): S-P5-16
@@ -118,7 +123,7 @@ class JellyfinAdapter:
             query = urlencode(
                 {
                     "recursive": "true",
-                    "includeItemTypes": ",".join(ITEM_TYPES),
+                    "includeItemTypes": ",".join((*ITEM_TYPES, "Season")),  # seizoen alleen voor de keuring
                     "fields": "Overview,Genres,Tags,CustomRating",
                     "enableUserData": "false",
                     "enableImages": "false",
@@ -142,26 +147,35 @@ class JellyfinAdapter:
             start += len(items)
             if len(rows) > self.settings.ingest_max_files:
                 return  # te groot: niet alles gezien
-            if not items or start >= count:
+            if start >= count:
                 self.done = True
                 break
-        series = {_s(r.get("Id")): r for r in rows if r.get("Type") == "Series"}
+            if not items:
+                break  # lege pagina vóór het totaal: niet alles gezien
+        parents = {_s(r.get("Id")): r for r in rows if r.get("Type") in ("Series", "Season")}
         for row in rows:
-            self._item(row, series)
+            if row.get("Type") != "Season":
+                self._item(row, parents)
 
-    def _item(self, row: dict[str, Any], series: dict[str, dict[str, Any]]) -> None:
+    def _item(self, row: dict[str, Any], parents: dict[str, dict[str, Any]]) -> None:
         iid, kind = _s(row.get("Id")), _s(row.get("Type"))
         if not iid or kind not in ITEM_TYPES:
             self.hidden += 1
             return
         name = _s(row.get("Name")) or "Naamloos"
-        official, custom = _s(row.get("OfficialRating")), _s(row.get("CustomRating"))
-        parent = series.get(_s(row.get("SeriesId"))) if kind == "Episode" else None
-        if not official and not custom and parent is not None:
-            official, custom = _s(parent.get("OfficialRating")), _s(parent.get("CustomRating"))
-        # beide keuringen moeten kindveilig zijn als ze er zijn (Jellyfin laat een eigen keuring voorgaan)
-        ratings = [r for r in (official, custom) if r]
-        kid_safe = bool(ratings) and all(kid_safe_rating(r) for r in ratings)
+        ratings = _ratings(row)
+        kid_safe = bool(ratings)
+        if kind == "Episode":
+            # R-VEILIG-1: aflevering, seizoen én serie moeten alle veilig zijn; ontbreekt serie, seizoen of
+            # de keuring van de serie, dan niet kindveilig (een seizoen zonder eigen keuring erft die van de serie)
+            serie = parents.get(_s(row.get("SeriesId"))) or {}
+            seizoen = parents.get(_s(row.get("SeasonId"))) or {}
+            ok = serie.get("Type") == "Series" and seizoen.get("Type") == "Season" and bool(_ratings(serie))
+            extra = [*_ratings(seizoen), *_ratings(serie)] if ok else []
+            kid_safe = ok and bool(ratings or extra) and all(kid_safe_rating(r) for r in ratings + extra)
+            ratings = ratings or extra
+        else:
+            kid_safe = kid_safe and all(kid_safe_rating(r) for r in ratings)
         year = row.get("ProductionYear")
         genres, tags = _strings(row.get("Genres")), _strings(row.get("Tags"))
         lines = [

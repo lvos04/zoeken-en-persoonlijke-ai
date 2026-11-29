@@ -55,6 +55,7 @@ class JellyfinSim:
     keys: set[str] = field(default_factory=lambda: {TEST_KEY})
     items: list[dict[str, Any]] = field(default_factory=list)
     fault: int = 0  # 0 = geen fout; anders deze status op /Items
+    empty_pages_from: int | None = None  # vanaf deze startIndex lege pagina's (met het volle totaal)
     added_after_first_page: list[dict[str, Any]] = field(default_factory=list)  # bibliotheek groeit tijdens het lezen
     requests: list[dict[str, Any]] = field(default_factory=list)
 
@@ -98,7 +99,7 @@ def make_app(sim: JellyfinSim) -> FastAPI:
         kinds = {k for v in q.getlist("includeItemTypes") for k in v.split(",")}
         rows = [i for i in sim.items if not kinds or i["Type"] in kinds]
         start, limit = int(q.get("startIndex", 0)), int(q.get("limit", 100_000))
-        rows_page = rows[start : start + limit]
+        rows_page = rows[start : start + limit] if sim.empty_pages_from is None else rows[start : sim.empty_pages_from]
         sim.items += sim.added_after_first_page
         sim.added_after_first_page = []
         page = []

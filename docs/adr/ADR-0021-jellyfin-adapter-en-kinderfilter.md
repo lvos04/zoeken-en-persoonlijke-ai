@@ -35,7 +35,7 @@ kinderen openstaat, was dan vindbaar voor een kind.
    apparaat bijwerken; gebruik daarom een API-sleutel (ook vermeld in de CHANGELOG). Nooit gebruikt: `userId`, `UserData`,
    afspeelinformatie (`PlaybackInfo`, streams), `MediaSources`, `MediaStreams`, `Path`, `People`, afbeeldingen en elke
    schrijvende route. De kijkgeschiedenis wordt niet gelezen en niet geraakt (HARDE EIS).
-2. **Witte lijst:** `Id`, `Name`, `Type`, `SeriesId`, `SeriesName`, `ProductionYear`, `Overview`, `Genres`, `Tags`
+2. **Witte lijst:** `Id`, `Name`, `Type`, `SeriesId`, `SeasonId`, `SeriesName`, `ProductionYear`, `Overview`, `Genres`, `Tags`
    (elk hooguit 30), `OfficialRating`, `CustomRating` en `DateCreated`. Al het andere in een antwoord wordt genegeerd.
    Documentsleutel `item/<Id>`, `visibility='source'` (de toegangslijst van de bron bepaalt wie zoekt). De keuring
    staat ook in de tekst ("Leeftijd: NL-12" of "Leeftijd: geen keuring").
@@ -44,16 +44,22 @@ kinderen openstaat, was dan vindbaar voor een kind.
    kindveilig alleen als elke aanwezige keuring (`OfficialRating`, en `CustomRating` als die er is) in
    `KID_SAFE_RATINGS` staat: de teksten met score ≤ 6 in elk ratingsysteem van Jellyfin waarin ze voorkomen
    (`Emby.Server.Implementations/Localization/Ratings/*.json`; dezelfde grens als JLT-11, `MaxParentalRating` 6).
+   De lijst is een bewust veilige deelverzameling, geen volledige vertaling: wat er niet in staat, telt als niet
+   kindveilig.
    Een landvoorvoegsel (`NL-6`, `US:G`, `DE-FSK-6`) en "Rated " tellen mee. Geen keuring, `NR`, `Unrated`, een onbekende
-   tekst of een lijst (`G/PG`) = **niet** kindveilig. Een aflevering zonder eigen keuring erft die van haar serie (als
-   die in dezelfde run is gelezen). Wordt een keuring strenger, dan geldt dat bij de volgende run (de ETag omvat
+   tekst of een lijst (`G/PG`) = **niet** kindveilig. **Aflevering (R-VEILIG-1):** kindveilig alleen als elke aanwezige
+   keuring van de aflevering, haar seizoen én haar serie (officieel en eigen) veilig is; een TV-G-aflevering in een
+   serie met `CustomRating` 16 is dus niet kindveilig. Seizoenen worden daarvoor mee gelezen (`includeItemTypes`
+   met `Season`, zelfde `GET` met `enableUserData=false`) maar niet geïndexeerd. Ontbreekt de serie of het seizoen
+   in de run, of heeft de serie geen keuring, dan is de aflevering niet kindveilig; een seizoen zonder eigen keuring
+   erft die van de serie (zoals Jellyfin dat doet). Wordt een keuring strenger, dan geldt dat bij de volgende run (de ETag omvat
    `kid_safe` en de runner vergelijkt `kid_safe` ook bij gelijke tekst).
 4. **Waar het filter werkt:** ongewijzigd `acl.document_condition` (`DocumentRef.kid_safe` in de `WHERE` vóór
    `ts_rank`, `ORDER BY` en `LIMIT`, ADR-0003 punt 5) en het RLS-beleid van migratie 0004 (`kid_safe AND
    classification <> 'sensitive'`, ADR-0019). De vectorroute (`semantic.py`) gebruikt dezelfde voorwaarde (V-055);
    S-P5-14 moet die behouden. Geen migratie: `document_ref.kid_safe` bestond al.
 5. **Volledigheid:** alle pagina's worden gelezen vóór de eerste batch. Verandert `TotalRecordCount` tijdens het lezen,
-   of zijn er meer items dan `ingest_max_files`, dan is de run niet volledig en wordt niets als "verdwenen" verwijderd
+   komt er een lege pagina vóór het totaal, of zijn er meer items dan `ingest_max_files`, dan is de run niet volledig en wordt niets als "verdwenen" verwijderd
    (`verwijderen_overgeslagen`); de volgende volledige run ruimt op.
 6. **Sleutel, adres en fouten** zoals ADR-0020: `PUT /search/v1/sources/{id}/api-key` (kluis, alleen `last4`),
    adrescontrole bij aanmaken én vlak voor verbinden via `HubClient`, foutcodes `geen_sleutel`, `adres_ongeldig`,
