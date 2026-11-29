@@ -2,6 +2,13 @@
 
 ## Nog niet uitgebracht
 
+- **Vraag-en-antwoord met citaten (B07-005, ADR-0022).** `GET /search/v1/answer?q=…` geeft de passages die je mag
+  zien (zelfde leesrecht en kinderfilter als zoeken) met bron, fragment, relevantie en een maat voor onzekerheid. Een
+  antwoord komt alleen van een optionele lokale taalmodel-app op het eigen netwerk (`SEARCH_AI_LOCAL_LLM_URL`,
+  standaard leeg = uit); zonder app is het antwoord `capability_unavailable`, een extern adres wordt geweigerd en
+  externe verwerking geeft `501`. Tekst uit bestanden en logs wordt nooit een opdracht: passages met opdrachttaal
+  worden gemarkeerd en niet aan het model gegeven, het model krijgt geen gereedschap, en een citaat naar een niet
+  opgehaalde passage wordt verwijderd. Vraag en antwoord worden niet bewaard.
 - **Jellyfin/Jelly Leon indexeren met kinderfilter (B07-002, EX36, ADR-0021).** De Jellyfin-adapter leest via
   `GET /Items` (Jelly Leon 12.4) alleen titels, overzichten, genres, tags, jaar en leeftijdskeuring van films, series,
   afleveringen en video's; nooit kijkstatus (`enableUserData=false`, geen `userId`), paden, mediastromen, personen of
