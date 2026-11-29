@@ -617,3 +617,25 @@ de markering tijdelijk uit (`markers = []` in `qa.answer`) laat
 test falen (`bron_ontbreekt` in plaats van `antwoord_geweigerd`); de citaatcontrole uit laat
 `test_fabricated_citation_is_removed_and_marked` falen. `test_v003_without_the_filter_the_injection_would_reach_the_model`
 houdt dat bewijs vast. NIET GEVALIDEERD: een echte lokale taalmodel-app, antwoordkwaliteit, EX21 op de echte Hub.
+
+## S-P5-16 — ondertitels met tijdcodes en de herkomst machinevertaling (2026-11-29, ADR-0023)
+
+Sim-getest tegen de lokale Jellyfin-simulator (`tests/e2e/sim_jellyfin.py`, nu met `MediaStreams` en de route
+`GET /Videos/{id}/{id}/Subtitles/{index}/Stream.json` uit de vastgelegde OpenAPI van Jelly Leon 12.4.0) en een lokale
+PostgreSQL 16 met pgvector (`test_b07_004_transcripts.py`, 11 tests, en 3 nieuwe tests in
+`test_schema_constraints.py`). Gedekt: een treffer in een ondertitel geeft `tijdcode` (begin en eind van de regels
+zelf), `deeplink` naar het item en `herkomst` met Nederlands label; een item zonder ondertitel heeft geen tijdcode; een
+kind vindt de ondertitel van een niet-kindveilig item niet; zonder scope `transcripts.read` gaat er geen
+ondertitelverzoek naar de server; ingebedde en beeldondertitels worden niet gevraagd; een onleesbaar spoor laat het
+item staan en wordt de volgende run opnieuw geprobeerd; een geweigerde sleutel op de ondertitelroute stopt het vragen
+en verwijdert niets; een machinevertaling (`MarkerTitle` "Machinevertaling" als heel woord) komt altijd met het label
+"Machinevertaling" en een onbekende herkomst geeft een fout; regels zonder geldig tijdpaar vallen weg, er wordt niets
+aangevuld. Database: `machine_translation` toegestaan, een onbekende herkomst geweigerd; een tijdcode kan alleen met
+een transcript van hetzelfde document; een verwijderd transcript neemt zijn fragmenten mee. Migratie 0005 met data:
+een fragment met tijdcode wordt aan het enige transcript van zijn document gekoppeld, de rest verdwijnt met gewiste
+ETag; neer en weer op houdt de andere rijen.
+
+Rood-bewijs: de nieuwe testmodule op de basiscommit faalt bij het verzamelen (`1 error`). Mutatieproef: herkomst
+altijd `existing` en de controle `transcript_for_timecode` uit model en migratie halen laat 3 tests falen
+(`3 failed, 16 passed`). Spraakherkenning (B07-004 "video ASR opt-in") is niet gebouwd: geblokkeerd tot BG-06 en
+S-P5-20. NIET GEVALIDEERD (echte NAS): echte bibliotheek; spraakherkenning op video (model-app nodig).
