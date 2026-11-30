@@ -10,7 +10,9 @@
   `Machinevertaling` heet in elk resultaat "Machinevertaling". Media zonder ondertitel geven een resultaat zonder
   tijdcode. Migratie 0005: `transcript_ref.origin` staat `machine_translation` toe en een fragment met tijdcodes hoort
   altijd bij een transcript van hetzelfde document (database-regels). Spraakherkenning op video is niet gebouwd
-  (besluit BG-06 en S-P5-20 nodig).
+  (besluit BG-06 en S-P5-20 nodig). Voor een `.strm` of een video zonder videostroom vraagt de adapter geen
+  ondertitel (de server zou dan analyseren en schrijven, V-110). Vraag-en-antwoord toont bij een passage uit een
+  ondertitel ook de herkomst en de deeplink.
 - **Opschoonbewijs, privacyrapport, export en herstel (B07-006, ADR-0024).** Een opschoonrun legt naast de tellingen
   een controlesom vast van wat er verwijderd is (`counts.controlesom_verwijderd`) en bewijst met
   `verification.controlesom_na` = `controlesom_leeg` dat er niets over is. `GET /search/v1/privacy/report` geeft

@@ -16,14 +16,17 @@ geen verband tussen een fragment (`chunk`) en het transcript waar het uit kwam.
    `chunk.transcript_id` wijst via `(transcript_id, document_id)` → `transcript_ref(id, document_id)` naar het
    transcript (cascade bij verwijderen). `ck_chunk_transcript_for_timecode`: een fragment met tijdcodes heeft altijd
    een transcript. De bestaande regels `timecode_pair` en `timecode_order` blijven. Alleen afgeleide indexdata;
-   de weg terug verwijdert machinevertalingen uit de index en wist de ETag van die documenten, zodat de volgende run
-   ze opnieuw leest.
-2. **Lezen (alleen met scope `transcripts.read`).** De Jellyfin-adapter vraagt dan `fields=…,MediaStreams` (de sporen
+   de weg terug verwijdert machinevertalingen uit de index en wist de ETag en inhoudshash van die documenten, zodat
+   de volgende run ze opnieuw leest en de fragmenten opnieuw opbouwt.
+2. **Lezen (alleen met scope `transcripts.read`).** De Jellyfin-adapter vraagt dan `fields=…,MediaStreams,Path` (de sporen
    die de server al kent; nooit afspeelinformatie, zodat de server niets gaat analyseren, V-110) en per **extern
    tekstspoor** `GET /Videos/{id}/{id}/Subtitles/{index}/Stream.json` (route `GetSubtitle` uit de vastgelegde OpenAPI
    van Jelly Leon 12.4.0; formaat `json` = `JsonWriter` van de server: `TrackEvents` met `StartPositionTicks` en
    `EndPositionTicks`). Ingebedde en beeldondertitels worden niet gevraagd: die laat de server eerst met ffmpeg uit
-   het mediabestand halen. Zonder de scope gaat er geen enkel ondertitelverzoek naar de server.
+   het mediabestand halen. Zonder de scope gaat er geen enkel ondertitelverzoek naar de server. Die route roept op de server `GetPlaybackMediaSources` met probe
+   aan: bij een `.strm` of een video zonder videostroom zou de server analyseren en schrijven. Daarom vraagt de adapter
+   ook `Path` (alleen om `.strm` te herkennen, nooit opgeslagen) en vraagt hij voor zulke items, en voor items zonder
+   pad, geen enkel spoor (V-110).
 3. **Herkomst.** Een spoor waarvan `Title` of `DisplayTitle` het woord `Machinevertaling` bevat (het standaard
    `MarkerTitle`-token van F3, als heel woord) krijgt `machine_translation`, elk ander extern spoor `existing`.
 4. **Fragmenten.** Opeenvolgende regels vormen samen een fragment tot `ingest_chunk_chars` tekens en hooguit 10 s

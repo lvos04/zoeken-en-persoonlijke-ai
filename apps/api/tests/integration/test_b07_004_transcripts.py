@@ -35,15 +35,21 @@ client, jf, ingest, item, jf_source, sim_jellyfin = (
 )
 BOTH = ("metadata.read", "transcripts.read")
 cue, stream = sim_jellyfin.cue, sim_jellyfin.subtitle_stream
+VIDEO = {"Type": "Video", "Index": 0, "Codec": "hevc"}  # zonder videostroom vraagt de adapter geen sporen (V-110)
 
 
 def library(sim: Any) -> None:
     sim.items = [
-        item("m1", "Nijntje de film", rating="NL-AL", MediaStreams=[stream(2, "dut"), stream(3, "eng", text=False)]),
-        item("m2", "Bloedbad in de haven", rating="NL-16", MediaStreams=[stream(2, "dut")]),
+        item(
+            "m1",
+            "Nijntje de film",
+            rating="NL-AL",
+            MediaStreams=[VIDEO, stream(2, "dut"), stream(3, "eng", text=False)],
+        ),
+        item("m2", "Bloedbad in de haven", rating="NL-16", MediaStreams=[VIDEO, stream(2, "dut")]),
         item("m3", "Zonder ondertitel", rating="NL-AL", Overview="Onbekende documentaire"),
-        item("m4", "Vertaalde film", rating="NL-AL", MediaStreams=[stream(4, "dut", "Machinevertaling")]),
-        item("m5", "Ingebedde ondertitel", rating="NL-AL", MediaStreams=[stream(1, "dut", external=False)]),
+        item("m4", "Vertaalde film", rating="NL-AL", MediaStreams=[VIDEO, stream(4, "dut", "Machinevertaling")]),
+        item("m5", "Ingebedde ondertitel", rating="NL-AL", MediaStreams=[VIDEO, stream(1, "dut", external=False)]),
     ]
     sim.subtitles = {
         ("m1", 2): [cue(1, 2, "Hallo daar", 1), cue(61, 63.5, "<i>de olifantenparade</i> begint", 2)],
@@ -211,14 +217,16 @@ def test_machine_translation_can_never_be_shown_without_label() -> None:
 def test_marker_only_as_whole_word_in_title() -> None:
     tracks = jellyfin.subtitle_tracks(
         {
+            "Path": "/media/films/x.mkv",
             "MediaStreams": [
+                {"Type": "Video", "Index": 0},
                 stream(1, "dut", "Machinevertaling"),
                 stream(2, "dut", "machinevertaling sdh"),
                 stream(3, "dut", "Geenmachinevertalingen"),
                 stream(4, "dut"),
                 {"Type": "Subtitle", "Index": True, "IsExternal": True, "IsTextSubtitleStream": True},
                 {"Type": "Audio", "Index": 5, "IsExternal": True, "IsTextSubtitleStream": True},
-            ]
+            ],
         }
     )
     assert [(t["index"], t["herkomst"]) for t in tracks] == [
@@ -308,3 +316,89 @@ def test_migration_0005_links_unambiguous_timecodes_and_drops_the_rest() -> None
         upgrade(settings)
     finally:
         eng.dispose()
+
+
+# ------------------------------------------------------------------ V-110: geen route die de server laat analyseren
+def test_strm_or_video_without_video_stream_never_gets_a_subtitle_request(
+    client: Any, auth: Auth, fake_hub: FakeHub, jf: tuple[Any, str]
+) -> None:
+    """De ondertitelroute probet (FullRefresh) bij een .strm of een video zonder videostroom: dan niets vragen."""
+    sim, base = jf
+    sub = [stream(2, "dut")]
+    sim.items = [
+        item("s1", "Snelkoppeling", rating="NL-AL", Path="/media/films/link.STRM", MediaStreams=[VIDEO, *sub]),
+        item("s2", "Nooit geanalyseerd", rating="NL-AL", MediaStreams=[*sub]),  # geen videostroom
+        item("s3", "Zonder pad", rating="NL-AL", Path=None, MediaStreams=[VIDEO, *sub]),
+    ]
+    sim.subtitles = {(i, 2): [cue(1, 2, "probe nooit")] for i in ("s1", "s2", "s3")}
+    sid = jf_source(client, auth, base, BOTH)
+    last = ingest(client, auth, fake_hub, sid)
+    assert last["status"] == "succeeded" and last["counts"]["documenten_nieuw"] == 3
+    assert not [r for r in sim.requests if r["path"].startswith("/Videos/")]
+    assert all("Path" in r["query"]["fields"] for r in sim.requests if r["path"] == "/Items")
+    assert items(client, auth, "probe") == [] and len(items(client, auth, "Snelkoppeling")) == 1
+    assert sim.writes() == []
+    for row in sim.items:
+        assert jellyfin.subtitle_tracks(row) == []
+
+
+# ------------------------------------------------------------------ R-TECH-1: neer/op en een nieuwe run zetten alles terug
+def three_tracks(sim: Any) -> None:
+    sim.items = [
+        item(
+            "m1",
+            "Film met drie sporen",
+            rating="NL-AL",
+            MediaStreams=[
+                VIDEO,
+                stream(2, "dut"),
+                stream(3, "eng"),
+                stream(4, "dut", "Machinevertaling"),
+            ],
+        )
+    ]
+    sim.subtitles = {
+        ("m1", 2): [cue(1, 2, "olifantenparade")],
+        ("m1", 3): [cue(3, 4, "elephantparade")],
+        ("m1", 4): [cue(5, 6, "zeemeermin")],
+    }
+
+
+def test_down_up_then_reindex_restores_all_subtitles(
+    client: Any, auth: Auth, fake_hub: FakeHub, jf: tuple[Any, str], clean_db: str
+) -> None:
+    from search_ai.config import Settings
+    from search_ai.migrations import downgrade, upgrade
+
+    sim, base = jf
+    three_tracks(sim)
+    sid = jf_source(client, auth, base, BOTH)
+    ingest(client, auth, fake_hub, sid)
+    want = {"olifantenparade": "existing", "elephantparade": "existing", "zeemeermin": "machine_translation"}
+    assert {q: [h["herkomst"]["waarde"] for h in items(client, auth, q)] for q in want} == {
+        q: [o] for q, o in want.items()
+    }
+    settings = Settings(database_url=clean_db)
+    downgrade(settings, "0004")
+    upgrade(settings)
+    again = ingest(client, auth, fake_hub, sid)
+    assert again["status"] == "succeeded", again
+    assert {q: [h["herkomst"]["waarde"] for h in items(client, auth, q)] for q in want} == {
+        q: [o] for q, o in want.items()
+    }
+
+
+# ------------------------------------------------------------------ R-TECH-2: vraag-en-antwoord houdt het label
+def test_qa_passage_from_machine_translation_keeps_label(
+    client: Any, auth: Auth, fake_hub: FakeHub, jf: tuple[Any, str]
+) -> None:
+    from tests.integration.test_b07_005_qa import ok
+
+    sim, base = jf
+    three_tracks(sim)
+    sid = jf_source(client, auth, base, BOTH)
+    ingest(client, auth, fake_hub, sid)
+    [p] = ok(client, auth, "zeemeermin", "user-b")["passages"]
+    assert p["tijdcode"] == {"start_ms": 5000, "eind_ms": 6000}
+    assert p["herkomst"]["label_nl"] == "Machinevertaling" and p["herkomst"]["machinevertaling"] is True
+    assert p["deeplink"] == f"{base}/web/#/details?id=m1"

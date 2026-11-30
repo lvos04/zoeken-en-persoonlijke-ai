@@ -622,7 +622,7 @@ houdt dat bewijs vast. NIET GEVALIDEERD: een echte lokale taalmodel-app, antwoor
 
 Sim-getest tegen de lokale Jellyfin-simulator (`tests/e2e/sim_jellyfin.py`, nu met `MediaStreams` en de route
 `GET /Videos/{id}/{id}/Subtitles/{index}/Stream.json` uit de vastgelegde OpenAPI van Jelly Leon 12.4.0) en een lokale
-PostgreSQL 16 met pgvector (`test_b07_004_transcripts.py`, 11 tests, en 3 nieuwe tests in
+PostgreSQL 16 met pgvector (`test_b07_004_transcripts.py`, 14 tests, en 3 nieuwe tests in
 `test_schema_constraints.py`). Gedekt: een treffer in een ondertitel geeft `tijdcode` (begin en eind van de regels
 zelf), `deeplink` naar het item en `herkomst` met Nederlands label; een item zonder ondertitel heeft geen tijdcode; een
 kind vindt de ondertitel van een niet-kindveilig item niet; zonder scope `transcripts.read` gaat er geen
@@ -632,8 +632,24 @@ en verwijdert niets; een machinevertaling (`MarkerTitle` "Machinevertaling" als 
 "Machinevertaling" en een onbekende herkomst geeft een fout; regels zonder geldig tijdpaar vallen weg, er wordt niets
 aangevuld. Database: `machine_translation` toegestaan, een onbekende herkomst geweigerd; een tijdcode kan alleen met
 een transcript van hetzelfde document; een verwijderd transcript neemt zijn fragmenten mee. Migratie 0005 met data:
-een fragment met tijdcode wordt aan het enige transcript van zijn document gekoppeld, de rest verdwijnt met gewiste
-ETag; neer en weer op houdt de andere rijen.
+een fragment met tijdcode wordt aan het enige transcript van zijn document gekoppeld; de rest verdwijnt, met gewiste
+ETag en inhoudshash van het document. Na indexeren, `downgrade 0004`, `upgrade` en een nieuwe run zijn alle drie de
+sporen van een item (twee bestaand, één machinevertaling) weer vindbaar met hun herkomst
+(`test_down_up_then_reindex_restores_all_subtitles`).
+
+Herstel na review (R-CLAUDE, 2026-11-30):
+- R-HARDE-EIS-1 (V-110). De ondertitelroute van de server roept `GetPlaybackMediaSources` aan met probe. Bij een
+  `.strm` of een video zonder videostroom start de server dan een volledige verversing en schrijft hij.
+  - Voor zulke items, en voor items zonder pad, gaat er geen ondertitelverzoek meer uit. Het pad wordt alleen gevraagd
+    om `.strm` te herkennen en wordt nooit opgeslagen.
+  - Test: `test_strm_or_video_without_video_stream_never_gets_a_subtitle_request` (nul verzoeken naar `/Videos/`,
+    nul schrijfverzoeken).
+  - De simulator kan de probe zelf niet nabootsen; de regel volgt de bron van Jelly Leon
+    (`MediaSourceManager.GetPlaybackMediaSources`).
+- R-TECH-1. Migratie 0005 wist in beide richtingen ook de inhoudshash. Zonder dat zag de volgende run "zelfde inhoud"
+  en bouwde hij de fragmenten niet opnieuw op.
+- R-TECH-2. Een passage in vraag-en-antwoord neemt naast `tijdcode` ook `herkomst` en `deeplink` over
+  (`test_qa_passage_from_machine_translation_keeps_label`).
 
 Rood-bewijs: de nieuwe testmodule op de basiscommit faalt bij het verzamelen (`1 error`). Mutatieproef: herkomst
 altijd `existing` en de controle `transcript_for_timecode` uit model en migratie halen laat 3 tests falen

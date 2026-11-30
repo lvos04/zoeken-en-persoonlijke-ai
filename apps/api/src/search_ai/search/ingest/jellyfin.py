@@ -12,10 +12,12 @@
 - Leeftijdskeuring → ``Document.kid_safe`` via ``kid_safe_rating``: alleen een keuring tot en met 6 jaar is kindveilig;
   geen of een onbekende keuring is NIET kindveilig. Een aflevering zonder eigen keuring erft die van haar serie.
 - Verbinden via ``HubClient``: dezelfde adrescontrole (ook na DNS), time-outs uit ``config.py``, geen redirects of proxy.
-- Ondertitels (B07-004, S-P5-16) alleen met scope ``transcripts.read``: ``fields=MediaStreams`` (de al bekende sporen;
-  nooit afspeelinformatie, dus geen analyse bij de server, V-110) en per extern tekstspoor
+- Ondertitels (B07-004, S-P5-16) alleen met scope ``transcripts.read``: ``fields=MediaStreams,Path`` (de al bekende
+  sporen; het pad alleen om ``.strm`` te herkennen, nooit opgeslagen) en per extern tekstspoor
   ``GET /Videos/{id}/{id}/Subtitles/{index}/Stream.json`` (``TrackEvents`` met begin- en eindtijd in ticks). Ingebedde
-  sporen niet: die laat de server eerst met ffmpeg uit het mediabestand halen. Een spoor met het ``MarkerTitle``-token
+  sporen niet: die laat de server eerst met ffmpeg uit het mediabestand halen. Die route roept
+  ``GetPlaybackMediaSources`` met probe aan: bij een ``.strm`` of een video zonder videostroom zou de server analyseren
+  en schrijven (V-110), dus voor zulke items gaat er geen ondertitelverzoek uit. Een spoor met het ``MarkerTitle``-token
   van Jelly Leon (F3) krijgt herkomst ``machine_translation`` (Δ-ZK-1). Sporen worden pas in ``load`` gelezen, per batch.
 """
 
@@ -96,8 +98,16 @@ def _ratings(row: dict[str, Any] | None) -> list[str]:
 def subtitle_tracks(row: dict[str, Any]) -> list[dict[str, Any]]:
     """Externe tekstondertitels van een item uit ``MediaStreams`` (witte lijst: index, taal, herkomst)."""
     streams = row.get("MediaStreams")
+    streams = streams if isinstance(streams, list) else []
+    path = row.get("Path")
+    # V-110: de ondertitelroute roept GetPlaybackMediaSources(allowMediaProbe=true) aan; bij een .strm of een video
+    # zonder videostroom start de server dan een FullRefresh met probe en schrijft hij. Zulke items: niets vragen.
+    if not isinstance(path, str) or path.lower().endswith(".strm"):
+        return []
+    if not any(isinstance(st, dict) and st.get("Type") == "Video" for st in streams):
+        return []
     out: list[dict[str, Any]] = []
-    for st in streams if isinstance(streams, list) else []:
+    for st in streams:
         if not isinstance(st, dict) or st.get("Type") != "Subtitle":
             continue
         idx = st.get("Index")
@@ -191,7 +201,7 @@ class JellyfinAdapter:
                 {
                     "recursive": "true",
                     "includeItemTypes": ",".join((*ITEM_TYPES, "Season")),  # seizoen alleen voor de keuring
-                    "fields": "Overview,Genres,Tags,CustomRating" + (",MediaStreams" if self.transcripts else ""),
+                    "fields": "Overview,Genres,Tags,CustomRating" + (",MediaStreams,Path" if self.transcripts else ""),
                     "enableUserData": "false",
                     "enableImages": "false",
                     "sortBy": "DateCreated,SortName",

@@ -12,7 +12,8 @@ Create Date: 2026-11-29
 - ``ck_chunk_transcript_for_timecode``: een fragment met tijdcodes heeft altijd een transcript (geen verzonnen
   tijdcodes). Een bestaand fragment met tijdcodes wordt gekoppeld aan het transcript van zijn document als dat er
   precies één heeft; de rest (geen of meer transcripten: niet eenduidig) is ongeldige afgeleide indexdata en wordt
-  verwijderd, met een gewiste ETag van het document zodat de volgende run het opnieuw leest. Geen ingest schreef zulke
+  verwijderd, met een gewiste ETag en inhoudshash van het document zodat de volgende run het opnieuw leest en de
+  fragmenten opnieuw opbouwt. Geen ingest schreef zulke
   fragmenten vóór deze migratie; de index is herbouwbaar uit de bron.
 
 Alleen afgeleide indexdata; geen gebruikers-, kijk- of MediaGuard-gegevens. De weg terug verwijdert eerst de
@@ -61,9 +62,10 @@ def upgrade() -> None:
     )
     op.create_index("ix_chunk_transcript_id", "chunk", ["transcript_id"], unique=False)
     op.execute(_LINK)
-    # niet eenduidig te koppelen: ongeldig (zie docstring); ETag wissen zodat de volgende run het document opnieuw leest
+    # niet eenduidig te koppelen: ongeldig (zie docstring); ETag en inhoudshash wissen: de volgende run bouwt opnieuw op
     op.execute(
-        f"UPDATE document_ref SET source_etag = NULL WHERE id IN (SELECT document_id FROM chunk WHERE {_UNLINKED})"
+        f"UPDATE document_ref SET source_etag = NULL, content_sha256 = NULL"
+        f" WHERE id IN (SELECT document_id FROM chunk WHERE {_UNLINKED})"
     )
     op.execute(f"DELETE FROM chunk WHERE {_UNLINKED}")
     op.create_check_constraint(
@@ -75,7 +77,8 @@ def downgrade() -> None:
     op.drop_constraint(op.f("ck_chunk_transcript_for_timecode"), "chunk", type_="check")
     op.drop_index("ix_chunk_transcript_id", table_name="chunk")
     op.drop_constraint(op.f("fk_chunk_transcript_id_transcript_ref"), "chunk", type_="foreignkey")
-    op.execute(f"UPDATE document_ref SET source_etag = NULL WHERE id IN ({_MACHINE_DOCS})")  # opnieuw lezen na omhoog
+    # ETag én inhoudshash wissen: anders ziet de volgende run "zelfde inhoud" en bouwt hij de fragmenten niet op
+    op.execute(f"UPDATE document_ref SET source_etag = NULL, content_sha256 = NULL WHERE id IN ({_MACHINE_DOCS})")
     op.execute(f"DELETE FROM chunk WHERE transcript_id IN ({_MACHINE})")
     op.drop_column("chunk", "transcript_id")
     op.drop_constraint(op.f("uq_transcript_ref_id_document_id"), "transcript_ref", type_="unique")

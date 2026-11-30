@@ -287,6 +287,7 @@ def answer(
                 "opdrachtpatronen": markers,
                 "naar_model": not markers,
                 **({"tijdcode": item["tijdcode"]} if "tijdcode" in item else {}),
+                **{k: item[k] for k in ("deeplink", "herkomst") if k in item},  # label Machinevertaling blijft
             }
         )
     usable = [p for p in passages if p["naar_model"]]
