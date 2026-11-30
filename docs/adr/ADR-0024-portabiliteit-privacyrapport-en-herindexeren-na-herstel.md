@@ -30,7 +30,10 @@ BG-06 staat op "voorlopig geen embeddings"; de modelwissel (bouwpunt 4, hangt aa
    zonder exporttijd, zodat dezelfde stand dezelfde bytes geeft (versieerbaar). Terugzetten van een export (import) is
    niet gebouwd.
 4. **Back-up (I14-14-04).** `migrations.dump_database` maakt de map 0700 en het bestand vooraf 0600 aan (ook met een
-   ruime umask), pg_dump schrijft daarin; mislukt de dump, dan blijft er geen bestand achter. De procesbewaker zet
+   ruime umask; `O_NOFOLLOW`, en daarna `owner_only` omdat een NFSv4-ACL-dataset de 0600 van `open()` negeert),
+   pg_dump schrijft daarin; mislukt de dump, dan blijft er geen bestand achter. Blijft het bestand niet 0600 van de
+   eigen gebruiker, dan wordt het verwijderd en is er **geen** back-up, met een foutregel en herstelstap in de log
+   (review R-VEILIG-1); de migratie gaat door. De procesbewaker zet
    `/appdata/backups` bij elke start op 0700 (lukt dat niet: waarschuwing, geen stop). De rooktest controleert
    `700 568`. Versleuteling van de dump ("DB export encrypted") is niet gebouwd: de dump staat op de dataset van de
    app; de bescherming is de map 0700/568 en de ZFS-rechten van de NAS.
@@ -38,7 +41,15 @@ BG-06 staat op "voorlopig geen embeddings"; de modelwissel (bouwpunt 4, hangt aa
    back-up van de app zonder indexinhoud) geeft een volledige herindexering de documentset die de bron nu heeft, een
    tweede herindexering maakt niets nieuws, en er zijn geen dubbele fragmenten. De ingest (ADR-0018) vergelijkt per
    document op sleutel en inhoud; daarvoor was geen codewijziging nodig, alleen het bewijs.
-6. **Modelwissel (bouwpunt 4): niet gebouwd** — geblokkeerd door BG-06 / S-P5-14 (geen embeddings).
+6. **Intrekking overleeft een herstel (review R-VEILIG-2).** `service.revoke` legt elke intrekking ook vast in
+   `<data>/secrets/ingetrokken-bronnen.json` (atomair, 0600, `O_NOFOLLOW`, eigenaarcontrole zoals `hub-link.json`).
+   `revocations.apply` trekt elke bron uit dat bestand die in de database niet `revoked` is opnieuw in en schoont hem
+   op: bij de start van de API, als afhankelijkheid van elke route op `/search/v1` en `/voice/v1`, en in de worker
+   vóór elke indexeerronde. Een onleesbaar bestand is fail-closed (503 `intrekkingen_onleesbaar`, worker indexeert
+   niet). Lukt het vastleggen niet, dan gaat de intrekking in de database toch door, met een foutregel en
+   `buiten_database_vastgelegd: false` in het auditspoor. Gekozen boven een controle tegen de Hub: werkt ook zonder
+   Hub-verbinding. Grens: een terugrol van de hele dataset `/appdata` zet ook dit bestand terug.
+7. **Modelwissel (bouwpunt 4): niet gebouwd** — geblokkeerd door BG-06 / S-P5-14 (geen embeddings).
 
 ## Gevolgen
 - Het bewijs van een opschoonrun is met één vergelijking te controleren en zegt welke verzameling er vóór stond,

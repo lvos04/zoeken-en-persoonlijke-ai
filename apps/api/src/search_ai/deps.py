@@ -14,6 +14,16 @@ def get_session(request: Request) -> Iterator[Session]:
     yield from request.app.state.db.session()
 
 
+def enforce_revocations(request: Request) -> None:
+    """R-VEILIG-2: na een herstel van een databasekopie eerst de intrekkingen van buiten de database opnieuw toepassen."""
+    from .search import revocations
+
+    try:
+        revocations.apply(request.app.state.db.sessions, request.app.state.settings)
+    except revocations.RegisterUnreadable as exc:
+        raise ApiError(503, "intrekkingen_onleesbaar", str(exc)) from exc
+
+
 def trace_id(request: Request) -> str:
     return trace_id_for(request)
 

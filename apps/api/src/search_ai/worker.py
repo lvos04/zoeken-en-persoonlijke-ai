@@ -40,6 +40,7 @@ from .hublink import HubLinkStore
 from .idempotency import purge_expired
 from .logfilter import db_error_text
 from .models import JwtReplay, ServiceState
+from .search import revocations
 from .search.ingest import runner as ingest_runner
 from .search.models import SearchQuery
 from .search.service import expire_consents, sweep_revoked
@@ -69,6 +70,7 @@ class WorkerState:
             "push_failed": 0,
             "expired_consents": 0,
             "revoked_resweeps": 0,
+            "revoked_after_restore": 0,
             "expired_rows": 0,
             "expired_replay": 0,
             "ingest_batches": 0,
@@ -272,6 +274,8 @@ class Worker:
             s.commit()
 
     def ingest_step(self) -> None:
+        # R-VEILIG-2: nooit indexeren wat buiten de database als ingetrokken staat; onleesbaar register = niet indexeren
+        self.state.stats["revoked_after_restore"] += revocations.apply(self.db.sessions, self.settings)
         self.state.stats["ingest_batches"] += ingest_runner.process(self.db.sessions, self.settings)
 
     def heartbeat(self, failed: int) -> None:

@@ -659,3 +659,11 @@ Rood-bewijs: de testmodule tegen de bron van de basiscommit 8ef2cce faalt bij he
 telkens `1 failed, 5 passed`: rapport zonder eigenaarfilter, export met de kluisverwijzing, controlesom niet in de run,
 dump als 0644, back-upmap niet 0700. Niet gebouwd: de modelwissel (BG-06/S-P5-14), import van een export en
 versleuteling van de dump. NIET GEVALIDEERD: herstel uit een ZFS-snapshot op de NAS.
+
+Herstel na review (R-VEILIG-1/2, `test_b07_006_herstel_intrekking.py`, 8 tests, sim-getest): op een nagebootste
+NFSv4-ACL-dataset is de dump 0600 als `fchmod` werkt; wordt het geweigerd of genegeerd, dan is er geen bestand en een
+foutregel met herstelstap. Een symlink op de plek van de dump wordt niet gevolgd. Intrekken, een kopie van vóór de
+intrekking terugzetten (volledige kopie en back-up van de app) in de draaiende app: het eerste zoekverzoek geeft niets,
+de bron staat weer op `revoked`, herindexeren geeft 409 en er zijn geen documenten. De worker alleen (zonder verzoek)
+trekt de herstelde bron in en schoont de index op. Een kapot of te ruim leesbaar intrekkingsbestand geeft 503.
+Rood-bewijs tegen a6fa4ab: 7 van 8 falen (ACL `werkt`: 0770 i.p.v. 0600; herstel: treffer terug en status `active`).

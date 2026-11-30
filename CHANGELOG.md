@@ -18,7 +18,10 @@
   zonder iets van anderen. `GET /search/v1/export/settings` (beheerder) exporteert bronnen, toestemming, leesrechten
   en bewaartermijnen als versieerbaar JSON-bestand, zonder sleutels en zonder index (die is herbouwbaar). De
   back-upmap `/appdata/backups` staat op 0700 en dumps op 0600. Na het terugzetten van een databasekopie geeft
-  herindexeren dezelfde documentset zonder dubbele fragmenten. De modelwissel volgt met S-P5-14 (BG-06).
+  herindexeren dezelfde documentset zonder dubbele fragmenten. Een ingetrokken bron komt na zo'n herstel niet terug:
+  de intrekking staat ook in `/appdata/secrets/ingetrokken-bronnen.json` en wordt bij de start, vóór elk zoekverzoek
+  en vóór elke indexeerronde opnieuw toegepast. Op een dataset die het back-upbestand niet op 0600 laat zetten
+  (NFSv4-ACL) maakt de app geen back-up en meldt dat met een herstelstap. De modelwissel volgt met S-P5-14 (BG-06).
 - **Vraag-en-antwoord met citaten (B07-005, ADR-0022).** `GET /search/v1/answer?q=…` geeft de passages die je mag
   zien (zelfde leesrecht en kinderfilter als zoeken) met bron, fragment, relevantie en een maat voor onzekerheid. Een
   antwoord komt alleen van een optionele lokale taalmodel-app op het eigen netwerk (`SEARCH_AI_LOCAL_LLM_URL`,

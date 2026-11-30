@@ -8,13 +8,14 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import FastAPI, Request, Response
+from fastapi import Depends, FastAPI, Request, Response
 
 from . import APP_ID, CONNECTOR_PREFIX, SEARCH_PREFIX, VOICE_PREFIX, __version__, audit, events
 from .bodylimit import MAX_BODY_BYTES, BodyLimitMiddleware
 from .config import Settings
 from .connector import router as connector_router
 from .db import Database
+from .deps import enforce_revocations
 from .enrollment import (
     EnrollmentService,
     KeyRotationTrigger,
@@ -28,6 +29,7 @@ from .hubclient import HubClient
 from .hublink import HubLinkStore
 from .migrations import head_revision
 from .ratelimit import RateLimiter
+from .search import revocations
 from .search.paths import validate_read_roots
 from .search.router import router as search_router
 from .security.auth import Authenticator, JwtPolicy, ReplayCache
@@ -97,6 +99,12 @@ def create_app(
             migrate_legacy_link(store, db, vault, settings.allow_loopback_hub)
         except Exception:  # database nog niet klaar: de worker en de volgende start proberen het opnieuw
             log.warning("overzetten van de oude koppeling is uitgesteld (database niet beschikbaar)")
+        try:
+            revocations.apply(db.sessions, settings)
+        except (
+            Exception
+        ):  # elk verzoek op de zoek- en spraakroutes past ze ook toe (en weigert met 503 als het niet kan)
+            log.exception("intrekkingen van buiten de database nog niet toegepast")
         enrollment.on_api_start()
         yield
         db.dispose()
@@ -146,6 +154,8 @@ def create_app(
     # buitenste laag: telt de body vóór routering en authenticatie (contract 1.3 §5)
     app.add_middleware(BodyLimitMiddleware, max_bytes=MAX_BODY_BYTES)
 
-    for r in (health_router, status_router, connector_router, search_router, voice_router):
+    for r in (health_router, status_router, connector_router):
         app.include_router(r)
+    for r in (search_router, voice_router):  # gegevensroutes: eerst intrekkingen na een herstel toepassen (R-VEILIG-2)
+        app.include_router(r, dependencies=[Depends(enforce_revocations)])
     return app

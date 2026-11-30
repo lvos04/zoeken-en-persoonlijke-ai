@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import uuid
 from datetime import datetime
 from typing import Any
@@ -36,6 +37,7 @@ from ..security.auth import KNOWN_ROLES, Principal
 from ..security.vault import Vault
 from ..timeutil import iso, utcnow
 from ..voice.models import ContextScope
+from . import revocations
 from .ingest import STATUS_TEXT as INGEST_STATUS
 from .models import (
     DB_SCOPES,
@@ -60,6 +62,8 @@ from .paths import (
     validate_read_roots,
 )
 from .retention import DEFAULT_KEEP_DAYS, keep_days
+
+log = logging.getLogger("search_ai.search")
 
 CONSENT_TEXT_VERSION = "b07-toestemming-1"
 CONSENT_TEXT_NL = (
@@ -640,6 +644,7 @@ def resume(session: Session, principal: Principal, src: IndexSource, trace: str)
 
 
 SYSTEM_EXPIRY = Principal(kind="service", subject="worker-toestemming-verlopen", roles=frozenset())
+SYSTEM_RESTORE = Principal(kind="service", subject="intrekking-na-herstel", roles=frozenset())
 
 
 def revoke(
@@ -684,6 +689,17 @@ def revoke(
     src.revoked_at = src.revoked_at or now
     src.revoked_by = src.revoked_by or principal.audit_id
     _bump(src, principal)
+    try:  # R-VEILIG-2: buiten de database vastleggen, zodat een herstel van een kopie de intrekking niet ongedaan maakt
+        revocations.record(settings, src.id, str(iso(src.revoked_at)))
+        registered = True
+    except (OSError, revocations.RegisterUnreadable):
+        registered = False
+        log.error(
+            "intrekking van bron %s niet buiten de database vastgelegd; na een herstel van een kopie komt de bron "
+            "terug. Herstel: %s",
+            src.id,
+            revocations.HERSTELSTAP_NL,
+        )
     run = purge_source(session, principal, src, trace, reason="intrekking")
     audit.record(
         session,
@@ -697,7 +713,12 @@ def revoke(
             f"Toestemming voor bron '{src.name}' ingetrokken; afgeleide indexdata verwijderd "
             f"({'gecontroleerd' if run.status == 'succeeded' else 'controle mislukt, wordt opnieuw geprobeerd'})."
         ),
-        details={"index_run": str(run.id), "al_ingetrokken": already, "reden": reason[:200]},
+        details={
+            "index_run": str(run.id),
+            "al_ingetrokken": already,
+            "reden": reason[:200],
+            "buiten_database_vastgelegd": registered,
+        },
     )
     events.emit(
         session,

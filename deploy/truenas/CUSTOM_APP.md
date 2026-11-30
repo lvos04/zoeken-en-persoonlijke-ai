@@ -159,8 +159,19 @@ is **NIET GEVALIDEERD** (geen echte NAS in deze bouwomgeving).
   verstandig.
 - **Wat staat er in die back-up?** Bronnen, toestemmingen, toegangslijsten, koppeling en auditspoor. **Niet** de inhoud
   van de zoekindex (tekstfragmenten, embeddings, documentverwijzingen), de zoekgeschiedenis of spraaktranscripten:
-  zo blijft een ingetrokken bron ook niet in een back-up achter. Na een herstel uit deze back-up is de index leeg en
-  moet hij opnieuw worden opgebouwd.
+  zo blijft de index van een ingetrokken bron ook niet in een back-up achter. Na een herstel uit deze back-up is de
+  index leeg en moet hij opnieuw worden opgebouwd.
+- **Herstel en intrekking:** een back-up of databasekopie van vóór een intrekking bevat die bron nog als actief, met
+  toestemming. Daarom legt de app elke intrekking ook vast in `/appdata/secrets/ingetrokken-bronnen.json` (alleen
+  leesbaar voor de app, buiten de database). Na een herstel trekt de app die bronnen meteen opnieuw in en schoont ze op:
+  bij de start, vóór elk zoekverzoek en vóór elke indexeerronde. Een ingetrokken bron komt dus niet terug en wordt niet
+  opnieuw geïndexeerd; wil je hem weer gebruiken, geef dan in de Hub opnieuw toestemming (nieuwe bron). Verwijder dat
+  bestand niet. Zet je een ZFS-snapshot van de héle `/appdata` terug, dan gaat ook dit bestand terug naar die tijd:
+  controleer daarna in de Hub de bronnen en toestemmingen (zie *Privacy en snapshots*).
+- **Geen back-up op een ACL-dataset:** laat de dataset het back-upbestand niet op 0600 zetten (NFSv4-ACL, preset
+  *Apps*), dan maakt de app **geen** back-up en meldt dat in de log (`geen back-up: ... Herstel: ...`); de migratie gaat
+  door. Een dump met te ruime rechten blijft nooit staan. Zet de ACL-modus van de dataset op *Passthrough* of geef op
+  `/appdata/backups` alleen gebruiker 568 rechten, en maak tot dan vóór elke update zelf een ZFS-snapshot.
 - **Terugdraaien:** zolang een release geen databasewijziging heeft (zie de releasenotes, veld
   `tag_only_rollback_safe`), kun je de Tag terugzetten. Bij een schemawijziging: zet de ZFS-snapshot van vóór de
   update terug, of gebruik de back-up uit `/appdata/backups`. De index is afgeleide data en kan altijd opnieuw worden
@@ -196,4 +207,6 @@ is **NIET GEVALIDEERD** (geen echte NAS in deze bouwomgeving).
 | Statuspagina: *Achtergrondtaken (worker): Verouderd* of *Onbekend* | De worker heeft al een tijd geen hartslag gegeven. Kijk in de app-log; een herstart van de app start de worker opnieuw. |
 | Statuspagina: code `peil_sjabloon_ongeldig` (HTTP 500) | Het sjabloon in de image ontbreekt of is gewijzigd. De API werkt door. Installeer dezelfde versie opnieuw (tag + digest). |
 | `HUB_KEY_FINGERPRINT heeft geen geldig formaat` | Vul de vingerafdruk exact over uit de Hub-UI (16 tekens in groepen van 4). |
+| `geen back-up: het back-upbestand blijft niet op 0600` | Zie *Geen back-up op een ACL-dataset* bij Updaten. Maak tot het is opgelost vóór elke update zelf een ZFS-snapshot. |
+| Zoeken geeft code `intrekkingen_onleesbaar` (HTTP 503) | `/appdata/secrets/ingetrokken-bronnen.json` is beschadigd of heeft een verkeerde eigenaar of verkeerde rechten; de app zoekt en indexeert dan niet. Geef het eigenaar 568 en rechten 0600, of zet het terug uit een snapshot. Verwijder het niet: dan kunnen ingetrokken bronnen na een herstel terugkomen. |
 | `FOUT: de app kon haar rechten niet afgeven` | Bij een start als root leegt de app eerst de *bounding set* van capabilities en wisselt dan naar 568 (contract 1.3 §2.2). Lukt dat niet, dan start de app bewust niet. Start de app opnieuw; blijft dit gebeuren, meld het met de log. |

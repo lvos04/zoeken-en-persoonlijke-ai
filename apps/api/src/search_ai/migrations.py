@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import shutil
@@ -16,6 +17,7 @@ from alembic.script import ScriptDirectory
 
 from .config import Settings
 from .db import Database
+from .security.secrets import owner_only
 
 log = logging.getLogger("search_ai.migrations")
 
@@ -67,6 +69,12 @@ BACKUP_SCHEMA_ONLY_TABLES = (
 )
 
 
+BACKUP_HERSTELSTAP_NL = (
+    "Herstel: de dataset van /appdata laat het bestand niet op 0600 zetten (NFSv4-ACL). Zet in TrueNAS de ACL-modus "
+    "van die dataset op Passthrough (of geef op /appdata/backups alleen gebruiker 568 rechten) en start de app opnieuw."
+)
+
+
 def dump_database(settings: Settings, target: Path) -> bool:
     """``pg_dump -Fc`` naar ``target`` zonder de inhoud van ``BACKUP_SCHEMA_ONLY_TABLES``; False bij een fout.
 
@@ -75,11 +83,26 @@ def dump_database(settings: Settings, target: Path) -> bool:
     """
     try:
         target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        os.chmod(target.parent, 0o700)
+        with contextlib.suppress(OSError):  # een map van een ander (of een ACL-dataset) mag de dump niet tegenhouden
+            os.chmod(target.parent, 0o700)
         target.unlink(missing_ok=True)
-        os.close(os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))  # pg_dump schrijft in dit 0600-bestand
+        # pg_dump schrijft in dit bestand; O_NOFOLLOW: nooit via een symlink buiten de eigen dataset
+        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        try:
+            owner_only(fd)  # een NFSv4-ACL-dataset negeert de 0600 van open() (R-VEILIG-1)
+            st = os.fstat(fd)
+        finally:
+            os.close(fd)
     except OSError as exc:
-        log.warning("back-upbestand niet aan te maken (%s)", type(exc).__name__)
+        log.error("geen back-up: back-upbestand niet aan te maken (%s). %s", type(exc).__name__, BACKUP_HERSTELSTAP_NL)
+        return False
+    if st.st_uid != os.geteuid() or st.st_mode & 0o077:
+        target.unlink(missing_ok=True)  # nooit een dump met te ruime rechten laten staan
+        log.error(
+            "geen back-up: het back-upbestand blijft niet op 0600 (rechten %o). %s",
+            st.st_mode & 0o777,
+            BACKUP_HERSTELSTAP_NL,
+        )
         return False
     parts = urlsplit(settings.database_url.replace("postgresql+psycopg://", "postgresql://"))
     host = parse_qs(parts.query).get("host", [parts.hostname or ""])[0]
