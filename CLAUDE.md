@@ -46,3 +46,17 @@ Alles met PostgreSQL en pgvector (`make test`, `make e2e`, via `.forgejo/testdat
 - De healthcheckproef in de CI draait bewust als `nobody`; draai `make test` lokaal niet als root zonder die context te begrijpen.
 - Niet-gebouwde B15-functies moeten `501 capability_unavailable` blijven geven, niet stil niets doen.
 - Niets op een echte NAS gevalideerd; alleen simulators.
+
+## CI-belasting
+
+- **Snelle set** (elke push, ook `ccr-*` en `rol/*`): job `python` (lint, mypy, unit en integratie, migraties, OpenAPI-drift,
+  dienst-E2E, manifest met de gepinde validator, pip-audit, contract- en Peil-drift).
+- **Volledige set** (ook `statuspagina-ui` en `image` met rooktest): bij een PR, een push naar `main` of `hotfix-*`, en
+  handmatig (`workflow_dispatch`). De releasepoort (`release.yml`, tags) is ongewijzigd.
+- **Padfilter** (`paths-ignore` op push en PR): alleen `.lokaal/**`, `CLAUDE.md`, `README.md`, `CHANGELOG.md`, `docs/adr/**`,
+  `docs/TESTRAPPORT.md` en `docs/screenshots/**`. Leest een test of job een bestand, haal het dan uit de lijst.
+- **Afvinkroute:** een groene push-run op ccr bewijst alleen de snelle set. Definitief afvinken op ccr vereist
+  `.lokaal/forgejo/ci.sh start zoeken-en-persoonlijke-ai ccr-c133d7a0-kuz1cv ci.yml` en daarna
+  `VOLLEDIG=1 .lokaal/forgejo/ci.sh wacht zoeken-en-persoonlijke-ai <getoonde tip-sha>`, of de groene PR.
+  Nooit `release.yml` dispatchen. Een handmatige run wordt niet geannuleerd door een nieuwe push.
+- **`[skip ci]`** alleen bij commits zonder code- of configwijziging (bijv. alleen tekst in docs).

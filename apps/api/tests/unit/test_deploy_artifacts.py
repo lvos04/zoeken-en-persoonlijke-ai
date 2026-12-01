@@ -173,6 +173,27 @@ def test_workflow_actions_pinned_by_sha(platform: str) -> None:
         assert ":latest" not in wf.read_text()
 
 
+ZWAAR = (
+    "github.event_name != 'push' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/hotfix-') "
+    "|| startsWith(github.ref, 'refs/tags/')"
+)
+
+
+def test_ci_zware_poorten_draaien_op_pr_main_hotfix_tags_en_handmatig() -> None:
+    """CI-belasting: image en statuspagina-ui alleen met exact de zware voorwaarde; hun needs zonder eigen if."""
+    ci = yaml.safe_load((REPO_ROOT / ".forgejo/workflows/ci.yml").read_text())
+    triggers = ci[True]  # PyYAML leest de sleutel `on` als True
+    assert {"push", "pull_request", "workflow_dispatch"} <= set(triggers)
+    assert "paths" not in triggers["push"] and "paths" not in triggers["pull_request"]
+    jobs = ci["jobs"]
+    assert {"python", "statuspagina-ui", "image"} <= set(jobs)
+    for naam in ("statuspagina-ui", "image"):
+        assert jobs[naam].get("if") == ZWAAR, f"{naam}: andere voorwaarde laat de poort stil overslaan"
+    needs = jobs["image"].get("needs", [])
+    for naam in ["python", *([needs] if isinstance(needs, str) else needs)]:
+        assert "if" not in jobs[naam], f"{naam}: een eigen if laat image stil overslaan"
+
+
 def _load_supervisor() -> types.ModuleType:
     spec = importlib.util.spec_from_file_location("sai_supervisor", REPO_ROOT / "deploy/allinone/supervisor.py")
     assert spec and spec.loader
