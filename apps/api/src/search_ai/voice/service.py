@@ -50,14 +50,44 @@ def require_active(session: Session, vs: VoiceSession) -> None:
 
 
 def purge_idempotency(session: Session, principal_sub: str, session_id: uuid.UUID) -> None:
-    """Idempotency-antwoorden van beurten en bevestigingen bevatten transcripttekst: mee wissen met de transcripten."""
-    base = f"/voice/v1/sessions/{session_id}"
-    session.execute(
-        delete(IdempotencyRecord).where(
+    """Idempotency-antwoorden van beurten en bevestigingen bevatten transcripttekst: mee wissen met de transcripten.
+
+    Het opgeslagen pad is letterlijk wat de client stuurde (hoofdletters, zonder streepjes, ``urn:uuid:``), dus de
+    UUID in het pad wordt geparst en vergeleken in plaats van als tekst."""
+    rows = session.execute(
+        select(IdempotencyRecord.key, IdempotencyRecord.path).where(
             IdempotencyRecord.principal == f"user:{principal_sub}",
-            or_(IdempotencyRecord.path == base, IdempotencyRecord.path.like(base + "/%")),
+            IdempotencyRecord.path.like("/voice/v1/sessions/%"),
         )
     )
+    keys = []
+    for key, path in rows:
+        try:
+            if uuid.UUID(path.split("/")[4]) == session_id:
+                keys.append(key)
+        except (ValueError, IndexError):
+            continue
+    if keys:
+        session.execute(
+            delete(IdempotencyRecord).where(
+                IdempotencyRecord.principal == f"user:{principal_sub}", IdempotencyRecord.key.in_(keys)
+            )
+        )
+
+
+def expire_transcripts(session: Session) -> int:
+    """Worker: verlopen transcripten wissen, samen met hun idempotency-antwoorden (korte bewaartermijn met toestemming)."""
+    now = utcnow()
+    pairs = session.execute(
+        select(VoiceSession.principal_sub, VoiceSession.id)
+        .join(Transcript, Transcript.session_id == VoiceSession.id)
+        .where(Transcript.expires_at <= now)
+        .distinct()
+    ).all()
+    for sub, sid in pairs:
+        purge_idempotency(session, sub, sid)
+    res = session.execute(delete(Transcript).where(Transcript.expires_at <= now))
+    return int(getattr(res, "rowcount", 0) or 0)
 
 
 def finish(session: Session, vs: VoiceSession, status: str, reason: str) -> None:

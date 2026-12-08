@@ -364,3 +364,70 @@ def test_consent_expires_at_without_timezone_is_422(paired_client: Any, auth: Au
     body |= {"bevestiging": True, "expires_at": "2099-01-01T00:00:00"}
     r = paired_client.post(f"{V}/consents", json=body, headers=idem(auth("viewer")))
     assert r.status_code == 422
+
+
+def test_uppercase_uuid_in_url_is_purged_too(paired_client: Any, auth: Auth) -> None:
+    c = paired_client
+    needle = "hoofdlettertekstunieks"
+    for afsluiten in ("delete", "end"):
+        s = start(c, auth)
+        sid = s["id"].upper()
+        h = idem(auth("viewer", sub="user-a"))
+        assert c.post(f"{V}/sessions/{sid}/turns", json={"text": needle}, headers=h).status_code == 201
+        with db(c) as ses:
+            t = Transcript(
+                session_id=uuid.UUID(s["id"]),
+                ordinal=99,
+                role="user",
+                origin="stt",
+                text=needle + "stt",
+                stt_confidence=0.4,
+                expires_at=utcnow() + timedelta(hours=1),
+            )
+            ses.add(t)
+            ses.commit()
+            tid = str(t.id)
+        hc = idem(auth("viewer", sub="user-a"))
+        r = c.post(f"{V}/sessions/{sid}/transcripts/{tid}/confirm", headers=hc)
+        assert r.status_code == 200 and needle in r.text
+        assert _text_anywhere(c, needle)
+        if afsluiten == "delete":
+            assert c.delete(f"{V}/sessions/{sid}", headers=idem(auth("viewer", sub="user-a"))).status_code == 200
+        else:
+            assert c.post(f"{V}/sessions/{sid}/end", headers=idem(auth("viewer", sub="user-a"))).status_code == 200
+        assert not _text_anywhere(c, needle), afsluiten
+        for url, hh, body in (
+            (f"{V}/sessions/{sid}/turns", h, {"text": needle}),
+            (f"{V}/sessions/{sid}/transcripts/{tid}/confirm", hc, None),
+        ):
+            r = c.post(url, json=body, headers=hh) if body else c.post(url, headers=hh)
+            assert needle not in r.text, afsluiten
+        c.delete(f"{V}/sessions/{s['id']}", headers=idem(auth("viewer", sub="user-a")))
+
+
+def test_expired_transcripts_leave_idempotency_with_short_retention(paired_client: Any, auth: Auth) -> None:
+    c = paired_client
+    needle = "kortebewaartermijnunieks"
+    with db(c) as ses:
+        ses.execute(
+            text(
+                "INSERT INTO retention (id, scope, keep_days, note_nl, updated_by, updated_at) VALUES (gen_random_uuid(), 'voice_transcript', 1, '', 'test', now())"
+            )
+        )
+        ses.commit()
+    try:
+        consent(c, auth, "transcript_retention")
+        s = start(c, auth)
+        assert turn(c, auth, s["id"], needle).status_code == 201
+        c.post(f"{V}/sessions/{s['id']}/end", headers=idem(auth("viewer", sub="user-a")))
+        assert _text_anywhere(c, needle)
+        with db(c) as ses:
+            ses.execute(text("UPDATE transcript SET expires_at = now() - interval '1 minute'"))
+            voice_service.expire_transcripts(ses)
+            ses.commit()
+        assert not _text_anywhere(c, needle)
+    finally:
+        with db(c) as ses:
+            ses.execute(text("DELETE FROM retention WHERE scope = 'voice_transcript'"))
+            ses.commit()
+        c.delete(f"{V}/sessions/{s['id']}", headers=idem(auth("viewer", sub="user-a")))
