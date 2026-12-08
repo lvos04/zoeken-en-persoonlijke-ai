@@ -47,6 +47,7 @@ from .search.service import expire_consents, sweep_revoked
 from .security.secrets import ensure_secrets, load_identity, load_vault_key, public_jwk
 from .security.vault import Vault
 from .timeutil import iso, utcnow
+from .voice import service as voice_service
 from .voice.models import Transcript
 
 log = logging.getLogger("search_ai.worker")
@@ -265,6 +266,7 @@ class Worker:
             for model in (SearchQuery, Transcript):
                 res = s.execute(delete(model).where(model.expires_at <= utcnow()))
                 n += int(getattr(res, "rowcount", 0) or 0)
+            n += voice_service.housekeeping(s)
             self.state.stats["expired_rows"] += n
             res = s.execute(delete(JwtReplay).where(JwtReplay.expires_at < utcnow()))
             self.state.stats["expired_replay"] += int(getattr(res, "rowcount", 0) or 0)

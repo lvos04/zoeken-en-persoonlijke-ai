@@ -146,8 +146,8 @@ def test_connector_contract(paired_client: Any, auth: Auth, svc: Auth, shares: A
     assert {"database", "worker", "jobs", "hub_link"} <= set(checks)
     assert health["status"] == "healthy"
     disc = paired_client.get("/connector/v1/discover", headers=svc()).json()
-    assert disc["functions"]["search.ingest"] == "capability_unavailable" and disc["functions"]["voice"] == (
-        "capability_unavailable"
+    assert disc["functions"]["search.ingest"] == "capability_unavailable" and disc["functions"]["voice"].startswith(
+        "getypte sessies"
     )
 
 
@@ -179,9 +179,10 @@ def _heartbeat(client: Any) -> None:
 
 def test_voice_capabilities_are_honest(paired_client: Any, auth: Auth) -> None:
     st = paired_client.get("/voice/v1/status", headers=auth("viewer")).json()
-    assert set(st["capabilities"].values()) == {"capability_unavailable"}
+    assert st["capabilities"]["typed_chat"] == "available"
+    assert {v for k, v in st["capabilities"].items() if k != "typed_chat"} == {"capability_unavailable"}
     assert st["privacy"]["ruwe_audio_opslaan"] is False
     r = paired_client.post("/voice/v1/sessions", headers=auth("viewer"))
     assert r.status_code == 400 and r.json()["code"] == "idempotency_key_required"  # contract 1.3 §5
-    r = paired_client.post("/voice/v1/sessions", headers=idem(auth("viewer")))
-    assert r.status_code == 501
+    r = paired_client.post("/voice/v1/sessions", headers=idem(auth("viewer")), json={"device_id": "tel-1"})
+    assert r.status_code == 201 and r.json()["status"] == "active"

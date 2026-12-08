@@ -83,7 +83,7 @@ def discover(request: Request, _p: Principal = Depends(require_connector_reader)
             "search.semantic": "capability_unavailable",
             "search.qa_citations": "beschikbaar (passages met bron; een antwoord alleen met een lokale taalmodel-app, "
             "standaard uit)",
-            "voice": "capability_unavailable",
+            "voice": "getypte sessies beschikbaar; stt, tts en intentrouter: capability_unavailable",
             "ai.external": "capability_unavailable (indexdata verlaat de NAS niet)",
         },
         "limits": {

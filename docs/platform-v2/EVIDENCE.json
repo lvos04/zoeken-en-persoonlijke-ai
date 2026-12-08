@@ -61,23 +61,23 @@
  },
  {
   "id": "B15-001",
-  "status": "Niet gestart",
-  "validatie": "NIET GEVALIDEERD (hardware)",
-  "bewijs": "",
-  "blokkade": "Spraakinvoer volgt in P5 (PWA in ai-server-manager + optionele STT-app).",
-  "opmerking": "GET /voice/v1/status meldt eerlijk capability_unavailable; getypte invoer blijft de terugval. Niet gestart: er is niets gebouwd of getest; validatie noemt alleen wat de acceptatie nodig heeft (lijstwaarde, contract §11/A4).",
+  "status": "Bezig",
+  "validatie": "Sim-getest; NIET GEVALIDEERD (hardware)",
+  "bewijs": "apps/api/tests/integration/test_b15_sessions.py::test_typed_turn_works_and_is_scrubbed; apps/api/tests/integration/test_b15_sessions.py::test_idempotency_key_required_and_replayed; apps/api/tests/integration/test_b15_sessions.py::test_other_user_gets_404_never_data; apps/api/tests/integration/test_b15_sessions.py::test_expired_session_is_410_and_housekeeping_cleans; apps/api/tests/integration/test_b15_sessions.py::test_speech_turn_requires_consent_then_501_without_stt; apps/api/tests/integration/test_b15_sessions.py::test_consent_validation_and_ownership; apps/api/tests/integration/test_b15_sessions.py::test_input_limits",
+  "blokkade": "NIET GEVALIDEERD (hardware): echte microfoon in een browser en echte spraakherkenner. Spraakherkenning zit niet in deze dienst: volgens het contract (BG-06) is Jelly Leon de enige spraakproducent; een spraakbeurt geeft na de toestemmingscontrole 501 capability_unavailable.",
+  "opmerking": "Sessies, getypte beurten en toestemming per apparaat en soort getest met simulators. POST /voice/v1/sessions (text of push_to_talk, met verlooptijd), lezen, beëindigen en verwijderen, alles per eigenaar (een ander, ook een beheerder, krijgt 404). Getypte beurt werkt altijd (typed_chat is available). Een spraakbeurt zonder toestemming geeft 403 met Nederlandse melding; met toestemming 501 capability_unavailable; de audio wordt niet gelezen of opgeslagen. Verlopen sessie geeft 410. Niet gevalideerd: echte microfoon in een browser, echte spraakherkenner, Nederlandse herkenkwaliteit.",
   "repo": "zoeken-en-persoonlijke-ai",
-  "bijgewerkt": "2026-11-09"
+  "bijgewerkt": "2026-12-08"
  },
  {
   "id": "B15-002",
-  "status": "Niet gestart",
-  "validatie": "Unit-getest",
-  "bewijs": "commit db0810f; apps/api/tests/unit/test_models_and_vector.py::test_intent_can_never_record_execution",
-  "blokkade": "STT-app (faster-whisper) optioneel en standaard uit; logica P5.",
-  "opmerking": "Reikwijdte validatie: alleen datamodel. transcript.expires_at verplicht, retentie voice_transcript = 0 dagen; intent kan geen 'uitgevoerd' vastleggen.",
+  "status": "Bezig",
+  "validatie": "Sim-getest; NIET GEVALIDEERD (hardware)",
+  "bewijs": "apps/api/tests/integration/test_b15_sessions.py::test_misrecognised_delete_dataset_stays_text_and_makes_no_action; apps/api/tests/integration/test_b15_sessions.py::test_typed_turn_works_and_is_scrubbed; apps/api/tests/integration/test_b15_sessions.py::test_speech_turn_requires_consent_then_501_without_stt; apps/api/tests/unit/test_models_and_vector.py::test_intent_can_never_record_execution",
+  "blokkade": "NIET GEVALIDEERD (hardware): echte spraakherkenner en Nederlandse herkenkwaliteit; de herkenning zelf komt van Jelly Leon (BG-06).",
+  "opmerking": "Transcriptbeheer getest: getypte tekst wordt geschoond bewaard, een herkende zin (origin stt) blijft tekst tot de gebruiker bevestigt en bevestigen maakt nooit een intent of voorstel (nul intents, geen voorstel naar de Hub-simulator). Bewaartermijn standaard 0 dagen: transcript verdwijnt bij het einde van de sessie; langer alleen met toestemming transcript_retention. Spraakinvoer via de spraakproducent en de simulator van die route zijn niet gebouwd.",
   "repo": "zoeken-en-persoonlijke-ai",
-  "bijgewerkt": "2026-11-09"
+  "bijgewerkt": "2026-12-08"
  },
  {
   "id": "B15-003",
@@ -111,13 +111,13 @@
  },
  {
   "id": "B15-006",
-  "status": "Niet gestart",
-  "validatie": "Unit-getest",
-  "bewijs": "commit db0810f; apps/api/tests/unit/test_models_and_vector.py::test_no_raw_audio_column_anywhere_in_b15",
-  "blokkade": "Privacy-/datatools volgen in P5.",
-  "opmerking": "Reikwijdte validatie: alleen datamodel: geen audiokolommen. Geen enkele binaire kolom in de B15-tabellen.",
+  "status": "Bezig",
+  "validatie": "Sim-getest",
+  "bewijs": "apps/api/tests/integration/test_b15_sessions.py::test_delete_session_clears_everything_and_no_audio_anywhere; apps/api/tests/integration/test_b15_sessions.py::test_end_session_drops_transcripts_unless_retention_and_consent; apps/api/tests/integration/test_b15_sessions.py::test_no_audio_file_in_appdata; apps/api/tests/integration/test_b15_sessions.py::test_other_user_gets_404_never_data; apps/api/tests/unit/test_models_and_vector.py::test_no_raw_audio_column_anywhere_in_b15",
+  "blokkade": "",
+  "opmerking": "Verwijderen van een sessie wist transcripten, intenties en tts_job-rijen (ON DELETE CASCADE, met test); geen binaire kolom in de spraaktabellen; na een spraakpoging staat er geen audio in /appdata; het auditspoor bevat geen tekst. De worker sluit verlopen sessies af en verwijdert oude sessies na de bewaartermijn. Toestemming is per apparaat en soort in te trekken. NIET GEVALIDEERD: niets op een echte NAS of in een back-up van de NAS.",
   "repo": "zoeken-en-persoonlijke-ai",
-  "bijgewerkt": "2026-11-09"
+  "bijgewerkt": "2026-12-08"
  },
  {
   "id": "B15-007",

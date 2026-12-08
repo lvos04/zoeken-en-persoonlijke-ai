@@ -43,6 +43,58 @@
         "title": "ApiKeyIn",
         "type": "object"
       },
+      "ConsentCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "bevestiging": {
+            "const": true,
+            "title": "Bevestiging",
+            "type": "boolean"
+          },
+          "consent_text_version": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Consent Text Version",
+            "type": "string"
+          },
+          "device_id": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Device Id",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "kind": {
+            "enum": [
+              "microphone",
+              "stt_processing",
+              "transcript_retention",
+              "download"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_id",
+          "kind",
+          "consent_text_version",
+          "bevestiging"
+        ],
+        "title": "ConsentCreate",
+        "type": "object"
+      },
       "ConsentIn": {
         "additionalProperties": false,
         "properties": {
@@ -126,6 +178,38 @@
           }
         },
         "title": "RevokeIn",
+        "type": "object"
+      },
+      "SessionCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "device_id": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Device Id",
+            "type": "string"
+          },
+          "input_mode": {
+            "default": "text",
+            "enum": [
+              "text",
+              "push_to_talk"
+            ],
+            "title": "Input Mode",
+            "type": "string"
+          },
+          "ttl_s": {
+            "default": 3600,
+            "maximum": 28800.0,
+            "minimum": 60.0,
+            "title": "Ttl S",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "device_id"
+        ],
+        "title": "SessionCreate",
         "type": "object"
       },
       "SourceCreate": {
@@ -315,6 +399,22 @@
           }
         },
         "title": "SourcePatch",
+        "type": "object"
+      },
+      "TurnCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "TurnCreate",
         "type": "object"
       },
       "ValidationError": {
@@ -2190,11 +2290,98 @@
         ]
       }
     },
-    "/voice/v1/sessions": {
+    "/voice/v1/consents": {
+      "get": {
+        "operationId": "list_consents_voice_v1_consents_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Consents Voice V1 Consents Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Eigen toestemmingen",
+        "tags": [
+          "spraak (B15)"
+        ]
+      },
       "post": {
-        "description": "Mutatie: ``Idempotency-Key`` verplicht (contract 1.3 §5), pas ná authenticatie en rol (RV9). Er bestaat geen\nuitzondering voor een 501-route buiten ``connector/v1/propose|apply|rollback``.",
-        "operationId": "start_session_voice_v1_sessions_post",
+        "operationId": "grant_consent_voice_v1_consents_post",
         "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Toestemming geven voor dit apparaat en deze soort (opt-in)",
+        "tags": [
+          "spraak (B15)"
+        ]
+      }
+    },
+    "/voice/v1/consents/{consent_id}/revoke": {
+      "post": {
+        "operationId": "revoke_consent_voice_v1_consents__consent_id__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "consent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Consent Id",
+              "type": "string"
+            }
+          },
           {
             "in": "header",
             "name": "Idempotency-Key",
@@ -2230,12 +2417,576 @@
               }
             },
             "description": "Validation Error"
-          },
-          "501": {
-            "description": "capability_unavailable"
           }
         },
-        "summary": "Sessie starten (volgt in P5)",
+        "summary": "Toestemming intrekken",
+        "tags": [
+          "spraak (B15)"
+        ]
+      }
+    },
+    "/voice/v1/sessions": {
+      "get": {
+        "operationId": "list_sessions_voice_v1_sessions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Sessions Voice V1 Sessions Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Eigen sessies",
+        "tags": [
+          "spraak (B15)"
+        ]
+      },
+      "post": {
+        "operationId": "start_session_voice_v1_sessions_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sessie starten (getypt of push-to-talk, met verlooptijd)",
+        "tags": [
+          "spraak (B15)"
+        ]
+      }
+    },
+    "/voice/v1/sessions/{session_id}": {
+      "delete": {
+        "operationId": "delete_session_voice_v1_sessions__session_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sessie verwijderen (transcripten, intenties en tts-rijen gaan mee)",
+        "tags": [
+          "spraak (B15)"
+        ]
+      },
+      "get": {
+        "operationId": "get_voice_session_voice_v1_sessions__session_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Voice Session Voice V1 Sessions  Session Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Eén eigen sessie",
+        "tags": [
+          "spraak (B15)"
+        ]
+      }
+    },
+    "/voice/v1/sessions/{session_id}/end": {
+      "post": {
+        "operationId": "end_session_voice_v1_sessions__session_id__end_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sessie beëindigen (transcripten verdwijnen bij bewaartermijn 0)",
+        "tags": [
+          "spraak (B15)"
+        ]
+      }
+    },
+    "/voice/v1/sessions/{session_id}/speech-turns": {
+      "post": {
+        "description": "De body (audio) wordt nooit gelezen. Volgorde: eigenaar, actief, toestemming (403), pas dan 501.",
+        "operationId": "speech_turn_voice_v1_sessions__session_id__speech_turns_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Spraakbeurt (toestemming vereist; stt volgt via Jelly Leon)",
+        "tags": [
+          "spraak (B15)"
+        ]
+      }
+    },
+    "/voice/v1/sessions/{session_id}/transcripts": {
+      "delete": {
+        "operationId": "clear_transcripts_voice_v1_sessions__session_id__transcripts_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Transcripten van een sessie wissen (sessie blijft)",
+        "tags": [
+          "spraak (B15)"
+        ]
+      },
+      "get": {
+        "operationId": "list_transcripts_voice_v1_sessions__session_id__transcripts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Transcripts Voice V1 Sessions  Session Id  Transcripts Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Transcripten van een eigen sessie",
+        "tags": [
+          "spraak (B15)"
+        ]
+      }
+    },
+    "/voice/v1/sessions/{session_id}/transcripts/{transcript_id}/confirm": {
+      "post": {
+        "operationId": "confirm_transcript_voice_v1_sessions__session_id__transcripts__transcript_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "transcript_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Transcript Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Herkende tekst bevestigen",
+        "tags": [
+          "spraak (B15)"
+        ]
+      }
+    },
+    "/voice/v1/sessions/{session_id}/turns": {
+      "post": {
+        "operationId": "typed_turn_voice_v1_sessions__session_id__turns_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TurnCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Getypte beurt (altijd beschikbaar)",
         "tags": [
           "spraak (B15)"
         ]
@@ -2258,7 +3009,7 @@
             "description": "Successful Response"
           }
         },
-        "summary": "Welke spraakfuncties zijn beschikbaar? (P0: geen; getypte invoer blijft de terugval)",
+        "summary": "Welke spraakfuncties zijn beschikbaar? (getypte invoer: ja; stt/tts/llm: nee)",
         "tags": [
           "spraak (B15)"
         ]
