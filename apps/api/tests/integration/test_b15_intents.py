@@ -67,7 +67,7 @@ class Hub:
 
             body = json.loads(req.content)
             if "boiler" in json.dumps(body) or body["action_id"] == "mediaguard.wanted.search":
-                code, st = ("boiler_verboden", 422) if "boiler" in json.dumps(body) else ("capability_unavailable", 501)
+                code, st = ("policy_denied", 403) if "boiler" in json.dumps(body) else ("capability_unavailable", 501)
                 return httpx.Response(st, json={"code": code, "message": "geweigerd", "details": {}})
             return httpx.Response(201, json={"request_id": str(uuid.uuid4()), "status": "wacht_op_goedkeuring"})
         return httpx.Response(404, json={"code": "not_found"})
@@ -144,7 +144,8 @@ def test_read_boiler_gives_measured_value_with_source(paired_client: Any, auth: 
 
 def test_switch_boiler_off_is_denied_proposal_and_no_other_call(paired_client: Any, auth: Auth, hub: Hub) -> None:
     r = ask(paired_client, auth, "zet boiler uit", "operator")
-    assert r["decision"] == "denied" and r["reason_code"] == "boiler_verboden" and r["proposal_ref"] is None
+    assert r["decision"] == "denied" and r["reason_code"] == "policy_denied" and r["proposal_ref"] is None
+    assert "beleid" in r["message_nl"] and "jouw rol" not in r["message_nl"]
     assert [c[:2] for c in hub.calls] == [("GET", "/api/v1/actions/noodstop"), ("POST", "/api/v1/actions")]
 
 
@@ -176,7 +177,8 @@ def test_expired_and_revoked_context_not_used(paired_client: Any, auth: Auth, hu
     assert s["decision"] == "needs_confirmation" and s["reason_code"] == "context_ontbreekt" and hub.calls == []
     g = ctx(c, auth, "device", "woonkamer-tv")
     ok = ask(c, auth, "herstart hier", "operator")
-    assert ok["decision"] == "proposal_created" and ok["context"] == [{"kind": "device", "ref": "woonkamer-tv"}]
+    # een apparaat is geen app: "hier" wordt nooit een app_id (A5)
+    assert ok["reason_code"] == "doel_ontbreekt" and ok["proposal_ref"] is None and hub.writes == []
     r = c.post(f"{V}/contexts/{g['id']}/revoke", headers=idem(auth("operator", sub="u1")))
     assert r.status_code == 200
     n = len(hub.calls)
@@ -194,7 +196,7 @@ def test_context_ends_with_session_and_is_per_user(paired_client: Any, auth: Aut
     c = paired_client
     sid = c.post(f"{V}/sessions", json={"device_id": "tel-1"}, headers=idem(auth("operator", sub="u1"))).json()["id"]
     ctx(c, auth, "room", "keuken", sid=sid)
-    assert ask(c, auth, "start hier", "operator", sid=sid)["decision"] == "proposal_created"
+    assert ask(c, auth, "start hier", "operator", sid=sid)["reason_code"] == "doel_ontbreekt"
     ctx(c, auth, "room", "zolder", sub="ander")  # andermans context telt niet
     c.post(f"{V}/sessions/{sid}/end", headers=idem(auth("operator", sub="u1")))
     items = c.get(f"{V}/contexts", headers=auth("operator", sub="u1")).json()["items"]
@@ -251,12 +253,31 @@ def test_mediaguard_repair_needs_consent_noodstop_and_is_501(paired_client: Any,
     stop = ask(c, auth, "zoek opnieuw download 7", "operator")
     assert stop["reason_code"] == "noodstop_actief" and hub.writes == []
     hub.noodstop = False
+    n = len(hub.writes)
     r = ask(c, auth, "zoek opnieuw download 7", "operator")
+    assert len(hub.writes) == n  # lokaal 501: geen POST naar de Hub (A4)
     assert (
         r["decision"] == "capability_unavailable"
         and r["reason_code"] == "capability_unavailable"
         and r["proposal_ref"] is None
     )
+
+
+@pytest.mark.parametrize(
+    "zin",
+    [
+        "waarom start sonarr niet",
+        "hoe start ik plex",
+        "kun je controleren of sonarr herstart is",
+        "stop met praten",
+        "waarom is download 7 mislukt, moet ik zoek opnieuw doen?",
+    ],
+)
+def test_question_or_non_app_target_never_posts_action(paired_client: Any, auth: Auth, hub: Hub, zin: str) -> None:
+    ctx(paired_client, auth, "device", "tel-1")
+    r = ask(paired_client, auth, zin, "operator")
+    assert r["proposal_ref"] is None and r["decision"] in ("needs_confirmation", "unknown")
+    assert not [c for c in hub.calls if c[0] == "POST"]
 
 
 def test_user_token_is_forwarded_and_status_lists_router(paired_client: Any, auth: Auth, hub: Hub) -> None:

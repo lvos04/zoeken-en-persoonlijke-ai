@@ -38,7 +38,18 @@ beslist. De rol van de gebruiker komt uitsluitend uit de Hub-JWT.
    `expires_at` met tijdzone (hooguit 8 uur). Een verwijzing als "hier" gebruikt alleen een actieve scope van deze
    gebruiker; zonder die scope `needs_confirmation` (`context_ontbreekt`). Intrekken, verlopen en het einde van de
    sessie maken de context direct ongeldig. MediaGuard-herstel vraagt een actieve apparaat-scope voor het eigen apparaat.
-7. **Probleemvragen (B15-007):** oorzaak met bron uit de downloadketen; herstel is alleen een voorbeeldzin en een
+   Een kamer of apparaat is geen app: "hier" als doel van een handeling geeft `doel_ontbreekt`, nooit een `app_id`.
+   Context zonder `session_id` blijft tot het verlopen geldig, ook na het einde van een sessie (K4); alleen
+   sessiecontext eindigt met de sessie.
+7. **Vraagvorm (EX49):** een zin met een werkwoord (of herstel) die ook een vraag is (`waarom`, `hoe`, `kan`, `of`,
+   `?`) of een probleemvraag, geeft `needs_confirmation` (`ambigue_intentie`) zonder Hub-aanroep. Een doel dat een
+   stopwoord of geen geldige appnaam is, geeft `doel_ontbreekt`.
+8. **Noodstop en 501:** de gelezen stand is de algemene Hub-noodstop, geen MediaGuard-noodstop. `actie.herstel`
+   geeft lokaal `capability_unavailable` zonder schrijfaanroep tot Δ-CONTRACT-MG. De route geeft altijd HTTP 201 met de
+   uitkomst in `decision`, ook bij `capability_unavailable`, `denied` en `needs_confirmation` (bewuste keuze, K2).
+   Een 403 van de Hub met beleidscode (`actie_geweigerd`, `policy_denied`) is een beleidsweigering; alleen 401 of 403
+   zonder beleidscode heet een rolweigering.
+9. **Probleemvragen (B15-007):** oorzaak met bron uit de downloadketen; herstel is alleen een voorbeeldzin en een
    voorstel (`actie.herstel`), nooit direct.
 
 ## Gevolgen en aannames

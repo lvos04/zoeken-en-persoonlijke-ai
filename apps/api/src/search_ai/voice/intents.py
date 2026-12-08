@@ -42,7 +42,6 @@ INTENTS: dict[str, tuple[str, str | None]] = {
     "onbekend": ("geen", None),
 }
 ACTION_IDS = {"herstart": "app.restart", "stop": "app.stop", "start": "app.start"}
-HERSTEL_ACTION = "mediaguard.wanted.search"  # gereserveerd tot Δ-CONTRACT-MG/BG-05: de Hub antwoordt 501
 
 _TOPICS: dict[str, re.Pattern[str]] = {
     "vraag.apps": re.compile(r"\b(apps?|container|containers|versie|draait|draaien)\b"),
@@ -57,6 +56,42 @@ _VERB = re.compile(
 _HERSTEL = re.compile(r"\b(zoek\s+opnieuw|herzoek|herstel(?:\s+de)?\s+download)\b")
 _WANTED = re.compile(r"\b(?:download|wanted)\s*#?\s*(?P<id>\d{1,18})\b|\b#(?P<id2>\d{1,18})\b")
 _ARTICLES = {"de", "het", "een", "mijn", "alle", "app", "naar"}
+# Voornaamwoorden, voorzetsels en bijwoorden zijn nooit een appnaam (EX49: geen voorstel met een verzonnen doel).
+_STOP = {
+    "ik",
+    "je",
+    "jij",
+    "u",
+    "we",
+    "wij",
+    "ze",
+    "zij",
+    "hij",
+    "het",
+    "de",
+    "een",
+    "niet",
+    "wel",
+    "met",
+    "is",
+    "op",
+    "in",
+    "aan",
+    "uit",
+    "te",
+    "voor",
+    "van",
+    "naar",
+    "om",
+    "er",
+    "dit",
+    "dat",
+    "die",
+    "dan",
+    "nog",
+    "maar",
+}
+_QUESTION = re.compile(r"\?|\b(waarom|hoe|kun|kan|of|wat|moet|welke|wie|waar|wanneer)\b")
 _SLUG = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,62}$")
 _HERE = re.compile(r"\b(hier|deze\s+kamer|dit\s+apparaat|in\s+de\s+kamer)\b")
 _METERS = (("boiler", "boiler_socket"), ("airco", "airco_outdoor"), ("nas", "nas_host"))
@@ -89,7 +124,7 @@ class Outcome:
 def _clean_target(raw: str) -> str | None:
     words = [w for w in re.split(r"\s+", raw.strip()) if w and w not in _ARTICLES]
     slug = words[0].strip(".,!?") if words else ""
-    return slug if _SLUG.fullmatch(slug) else None
+    return slug if _SLUG.fullmatch(slug) and slug not in _STOP else None
 
 
 def classify(text: str) -> Classified:
@@ -98,9 +133,15 @@ def classify(text: str) -> Classified:
     here = bool(_HERE.search(t))
     wanted = _WANTED.search(t)
     wanted_id = int(wanted.group("id") or wanted.group("id2")) if wanted else None
-    if _HERSTEL.search(t) and wanted_id is not None:
-        return Classified("actie.herstel", wanted_id=wanted_id, here=here)
+    herstel = bool(_HERSTEL.search(t)) and wanted_id is not None
     m = _VERB.search(t)
+    if (herstel or m) and (_QUESTION.search(t) or _TOPICS["vraag.probleem"].search(t)):
+        # een vraag of probleemvraag is nooit een voorstel zonder bevestiging (EX49)
+        return Classified(
+            "onbekend", candidates=sorted({"actie.herstel" if herstel else "actie.voorstel", "vraag.probleem"})
+        )
+    if herstel:
+        return Classified("actie.herstel", wanted_id=wanted_id, here=here)
     if m:
         if m.group("st"):
             verb, obj = ("start" if m.group("st") == "aan" else "stop"), m.group("obj1")
@@ -303,7 +344,8 @@ def _propose(
             reason_code="capability_unavailable",
             citations=cite,
         )
-    if status in (401, 403):
+    policy = isinstance(code, str) and (code in ("actie_geweigerd", "policy_denied") or "verboden" in code)
+    if status == 401 or (status == 403 and not policy):
         return Outcome(
             "denied",
             name,
@@ -375,7 +417,14 @@ def route_intent(
                 "Geef eerst toestemming of noem het doel.",
                 reason_code="context_ontbreekt",
             )
-        target = target or scope.context_ref
+        if target is None:  # een kamer of apparaat is geen app: er bestaat geen app-scope, dus nooit als app_id
+            return Outcome(
+                "unknown",
+                c.name,
+                "Een kamer of apparaat is geen app. Noem de naam van de app; er is niets voorgesteld.",
+                reason_code="doel_ontbreekt",
+                context=ctx,
+            )
     if c.name == "actie.herstel" and not any(
         s.context_kind == "device" and s.context_ref == vs.device_id for s in scopes
     ):
@@ -398,8 +447,14 @@ def route_intent(
             return Outcome(
                 "denied", c.name, "De noodstop staat aan; er wordt niets voorgesteld.", reason_code="noodstop_actief"
             )
-        if c.name == "actie.herstel":
-            out = _propose(c, call, p, c.name, intent_id, {"wanted_id": str(c.wanted_id)}, HERSTEL_ACTION)
+        if c.name == "actie.herstel":  # lokaal 501 tot Δ-CONTRACT-MG: geen schrijfaanroep naar de Hub
+            return Outcome(
+                "capability_unavailable",
+                c.name,
+                "Niet beschikbaar: opnieuw zoeken via MediaGuard is nog niet beschikbaar; er is niets voorgesteld.",
+                reason_code="capability_unavailable",
+                context=ctx,
+            )
         elif target is None:
             return Outcome(
                 "unknown",

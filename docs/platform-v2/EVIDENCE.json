@@ -82,9 +82,9 @@
  {
   "id": "B15-003",
   "status": "Bezig",
-  "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS)",
+  "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (echte Hub)",
   "bewijs": "apps/api/tests/integration/test_b15_intents.py::test_read_boiler_gives_measured_value_with_source; apps/api/tests/integration/test_b15_intents.py::test_switch_boiler_off_is_denied_proposal_and_no_other_call; apps/api/tests/integration/test_b15_intents.py::test_action_is_proposal_never_executed; apps/api/tests/integration/test_b15_intents.py::test_hub_unreachable_is_honest; apps/api/tests/integration/test_b15_intents.py::test_missing_route_and_media_say_not_available; apps/api/tests/integration/test_b15_intents.py::test_classifier_list_is_fixed_and_text_never_gives_rights",
-  "blokkade": "NIET GEVALIDEERD (echte NAS): echte my_house- en MediaGuard-gegevens. Aanname (V-105): de echte Hub accepteert de gebruikers-JWT van deze dienst nog niet als Bearer op zijn leesroutes en voorstelroute (die vragen een Hub-sessie); tegen de echte Hub geeft de router dan een eerlijke melding. Herstel via MediaGuard wacht op Δ-CONTRACT-MG (BG-05): 501 capability_unavailable.",
+  "blokkade": "NIET GEVALIDEERD (echte NAS): echte my_house- en MediaGuard-gegevens. NIET GEVALIDEERD (echte Hub): de echte Hub accepteert het token van deze dienst nog niet. Aanname (V-105): de echte Hub accepteert de gebruikers-JWT van deze dienst nog niet als Bearer op zijn leesroutes en voorstelroute (die vragen een Hub-sessie); tegen de echte Hub geeft de router dan een eerlijke melding. Herstel via MediaGuard wacht op Δ-CONTRACT-MG (BG-05): 501 capability_unavailable.",
   "opmerking": "Intentrouter met vaste lijst (ADR-0025) getest tegen de Hub-simulator; de gebruikte routes bestaan in de echte Hub-code (interop). Leesvraag geeft meetwaarde met bron en observed_at; 'zet boiler uit' geeft een geweigerd voorstel en geen andere aanroep; een handeling wordt nooit uitgevoerd.",
   "repo": "zoeken-en-persoonlijke-ai",
   "bijgewerkt": "2026-12-08"
@@ -102,9 +102,9 @@
  {
   "id": "B15-005",
   "status": "Bezig",
-  "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS)",
+  "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (echte Hub)",
   "bewijs": "apps/api/tests/integration/test_b15_intents.py::test_kid_and_viewer_cannot_propose; apps/api/tests/integration/test_b15_intents.py::test_typed_role_claim_does_not_change_role; apps/api/tests/integration/test_b15_intents.py::test_expired_and_revoked_context_not_used; apps/api/tests/integration/test_b15_intents.py::test_context_ends_with_session_and_is_per_user",
-  "blokkade": "NIET GEVALIDEERD (echte NAS): echte my_house- en MediaGuard-gegevens. Aanname (V-105): de echte Hub accepteert de gebruikers-JWT van deze dienst nog niet als Bearer op zijn leesroutes en voorstelroute (die vragen een Hub-sessie); tegen de echte Hub geeft de router dan een eerlijke melding. Herstel via MediaGuard wacht op Δ-CONTRACT-MG (BG-05): 501 capability_unavailable.",
+  "blokkade": "NIET GEVALIDEERD (echte NAS): echte my_house- en MediaGuard-gegevens. NIET GEVALIDEERD (echte Hub): de echte Hub accepteert het token van deze dienst nog niet. Aanname (V-105): de echte Hub accepteert de gebruikers-JWT van deze dienst nog niet als Bearer op zijn leesroutes en voorstelroute (die vragen een Hub-sessie); tegen de echte Hub geeft de router dan een eerlijke melding. Herstel via MediaGuard wacht op Δ-CONTRACT-MG (BG-05): 501 capability_unavailable.",
   "opmerking": "Rol alleen uit de Hub-JWT (de tekst 'ik ben beheerder' verandert niets); kind en viewer kunnen geen voorstel indienen; context alleen met toestemming en verlooptijd (AwareDatetime); intrekken, verlopen en sessie-einde maken haar direct ongeldig.",
   "repo": "zoeken-en-persoonlijke-ai",
   "bijgewerkt": "2026-12-08"
@@ -122,9 +122,9 @@
  {
   "id": "B15-007",
   "status": "Bezig",
-  "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS)",
+  "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (echte Hub)",
   "bewijs": "apps/api/tests/integration/test_b15_intents.py::test_problem_question_shows_cause_with_source; apps/api/tests/integration/test_b15_intents.py::test_mediaguard_repair_needs_consent_noodstop_and_is_501",
-  "blokkade": "NIET GEVALIDEERD (echte NAS): echte my_house- en MediaGuard-gegevens. Aanname (V-105): de echte Hub accepteert de gebruikers-JWT van deze dienst nog niet als Bearer op zijn leesroutes en voorstelroute (die vragen een Hub-sessie); tegen de echte Hub geeft de router dan een eerlijke melding. Herstel via MediaGuard wacht op Δ-CONTRACT-MG (BG-05): 501 capability_unavailable.",
+  "blokkade": "NIET GEVALIDEERD (echte NAS): echte my_house- en MediaGuard-gegevens. NIET GEVALIDEERD (echte Hub): de echte Hub accepteert het token van deze dienst nog niet. Aanname (V-105): de echte Hub accepteert de gebruikers-JWT van deze dienst nog niet als Bearer op zijn leesroutes en voorstelroute (die vragen een Hub-sessie); tegen de echte Hub geeft de router dan een eerlijke melding. Herstel via MediaGuard wacht op Δ-CONTRACT-MG (BG-05): 501 capability_unavailable.",
   "opmerking": "Probleemvraag leest de downloadketen via de Hub en toont oorzaak met bron; herstel is alleen een voorstel, met toestemming per apparaat en noodstopcontrole; MediaGuard-herstel geeft 501 capability_unavailable.",
   "repo": "zoeken-en-persoonlijke-ai",
   "bijgewerkt": "2026-12-08"
@@ -442,10 +442,10 @@
  {
   "id": "EX49",
   "status": "Bezig",
-  "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS)",
-  "bewijs": "apps/api/tests/integration/test_b15_intents.py::test_uncertain_recognition_asks_confirmation_without_proposal",
-  "blokkade": "NIET GEVALIDEERD (echte NAS): echte my_house- en MediaGuard-gegevens. Aanname (V-105): de echte Hub accepteert de gebruikers-JWT van deze dienst nog niet als Bearer op zijn leesroutes en voorstelroute (die vragen een Hub-sessie); tegen de echte Hub geeft de router dan een eerlijke melding. Herstel via MediaGuard wacht op Δ-CONTRACT-MG (BG-05): 501 capability_unavailable.",
-  "opmerking": "Lage zekerheid, onbevestigde herkenning of een dubbele intentie vraagt eerst om bevestiging in tekst; er is dan geen Hub-aanroep en geen voorstel.",
+  "validatie": "NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (echte Hub)",
+  "bewijs": "apps/api/tests/integration/test_b15_intents.py::test_uncertain_recognition_asks_confirmation_without_proposal; apps/api/tests/integration/test_b15_intents.py::test_question_or_non_app_target_never_posts_action",
+  "blokkade": "NIET GEVALIDEERD (echte NAS): echte my_house- en MediaGuard-gegevens. NIET GEVALIDEERD (echte Hub): de echte Hub accepteert het token van deze dienst nog niet. Aanname (V-105): de echte Hub accepteert de gebruikers-JWT van deze dienst nog niet als Bearer op zijn leesroutes en voorstelroute (die vragen een Hub-sessie); tegen de echte Hub geeft de router dan een eerlijke melding. Herstel via MediaGuard wacht op Δ-CONTRACT-MG (BG-05): 501 capability_unavailable.",
+  "opmerking": "Lage zekerheid, onbevestigde herkenning of een dubbele intentie vraagt eerst om bevestiging in tekst; er is dan geen Hub-aanroep en geen voorstel. Een vraagvorm of probleemvraag met werkwoord, of een doel dat geen appnaam is, vraagt bevestiging of een doel en doet geen POST naar de Hub. Het bewijs is simulatorbewijs.",
   "repo": "zoeken-en-persoonlijke-ai",
   "bijgewerkt": "2026-12-08"
  }
