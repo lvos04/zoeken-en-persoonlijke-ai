@@ -65,7 +65,7 @@ SERVICE_NAME = "Zoeken en persoonlijke AI"
 # Ontwerpreview (docs/ontwerp/PEIL_REVIEW.md): kort en feitelijk zoals het Peil-prototype; "alle schermen staan in de
 # Hub" staat al in het koppelblok en de voet van het sjabloon.
 SERVICE_DESCRIPTION = (
-    "Persoonlijke zoekmachine voor je eigen bestanden op de NAS; spraak en persoonlijke AI volgen in fase P5. "
+    "Persoonlijke zoekmachine voor je eigen bestanden op de NAS; getypte sessies en uitspraak werken met een optionele model-app; spraak herkennen staat uit. "
     f"Dienst-ID in de Hub: {APP_ID}."
 )
 PAIRING_CODE_VALID = "60 minuten"  # contract §3.4: koppelcode verloopt 60 min na aanmaak in de Hub
@@ -284,7 +284,13 @@ AS_TOTAL = {
 }
 # Dienstblok (E10): een verse Storing of Beperkt maakt het totaal hooguit Beperkt; niet ingesteld (gate), nog niet
 # beschikbaar, beleid, feit en verouderd tellen niet mee; niet-beschikbaar (capability_unavailable) telt als Onbekend.
-SERVICE_BLOCK_TOTAL = {"gezond": "gezond", "beperkt": "beperkt", "storing": "beperkt", "niet-beschikbaar": "onbekend"}
+SERVICE_BLOCK_TOTAL = {
+    "gezond": "gezond",
+    "beperkt": "beperkt",
+    "storing": "beperkt",
+    "niet-beschikbaar": "onbekend",
+    "verouderd": "onbekend",
+}
 TOTAL_LABEL = {"gezond": "Alles gezond", "onbekend": "Deels onbekend", "beperkt": "Beperkt", "storing": "Storing"}
 # Begin van de toelichting bij "Niet gereed": dezelfde toon als de pil (nooit "Deels onbekend" naast een amber pil).
 NOT_READY_PREFIX = {"onbekend": "Deels onbekend", "beperkt": "Beperkt", "storing": "Storing"}
@@ -555,10 +561,12 @@ TYPEN = "Typen in de Hub blijft altijd mogelijk"
 _SERVICE_TOON = {"healthy": "gezond", "degraded": "beperkt", "down": "storing", "unknown": "verouderd"}
 
 
-def _indexeren_row(checks: dict[str, dict[str, Any]]) -> dict[str, str]:
+def _indexeren_row(checks: dict[str, dict[str, Any]], actief: int = 0) -> dict[str, str]:
     """Rij "Indexeren": in gebruik (verse run), nog geen run (gate "Niet ingesteld") of de stand van de laatste run."""
     c = checks.get("indexering")
     naam = "Indexeren"
+    if c is None and actief:
+        return _row(naam, "verouderd", "Verouderd", "Nog geen indexrun afgerond voor de actieve bron.", "nog_geen_run")
     if c is None:
         return _row(naam, "gate", "Niet ingesteld", "Nog geen bron geïndexeerd: voeg een bron toe en geef toestemming.")
     toon = _SERVICE_TOON.get(str(c.get("status")), "onbekend")
@@ -569,7 +577,7 @@ def _indexeren_row(checks: dict[str, dict[str, Any]]) -> dict[str, str]:
     return _row(naam, toon, "Verouderd" if toon == "verouderd" else LABEL[toon], reden, c.get("reason_code"))
 
 
-def _engine_row(naam: str, check: dict[str, Any] | None, aan: str, uit: str) -> dict[str, str]:
+def _engine_row(naam: str, check: dict[str, Any] | None, aan: str, uit: str, typen: bool = False) -> dict[str, str]:
     """Rij voor een functie met een optionele model-app: ingesteld en bereikbaar (Gezond), ingesteld maar onbereikbaar
     (Beperkt) of uit omdat er geen model-app is (gate "Niet ingesteld", telt niet mee)."""
     if check is None:
@@ -580,7 +588,7 @@ def _engine_row(naam: str, check: dict[str, Any] | None, aan: str, uit: str) -> 
         naam,
         "beperkt",
         "Beperkt",
-        "De model-app is ingesteld maar antwoordt niet; zie de controles.",
+        "De model-app is ingesteld maar antwoordt niet; zie de controles." + (f" {TYPEN}." if typen else ""),
         "engine_unavailable",
     )
 
@@ -606,7 +614,7 @@ def _service_rows(inp: PageInput) -> list[dict[str, str]]:
             "verlaat de NAS niet.",
         ),
         roots,
-        _indexeren_row(checks),
+        _indexeren_row(checks, (inp.per_status or {}).get("active", 0)),
         _row(
             "Semantisch zoeken",
             "nog-niet",
@@ -625,6 +633,7 @@ def _service_rows(inp: PageInput) -> list[dict[str, str]]:
             checks.get("spraak_tts"),
             f"Getypte sessies, intenties en uitspraak (tts) zijn in gebruik. {TYPEN}.",
             f"Getypte sessies en intenties werken; voor uitspraak is geen tts-app ingesteld. Er wordt niets opgenomen. {TYPEN}.",
+            typen=True,
         ),
         _row(
             "Spraak herkennen",

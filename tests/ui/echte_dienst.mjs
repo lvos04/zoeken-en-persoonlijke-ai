@@ -216,8 +216,9 @@ try {
   const toestemming = await fetch(`${A}/search/v1/sources/${docs.id}/consent`, { method: 'POST', headers: { authorization: `Bearer ${await token(['viewer'], 'gebruiker-a')}`, 'idempotency-key': randomUUID(), 'content-type': 'application/json' }, body: JSON.stringify({ scopes: ['metadata.read', 'content.read'], consent_text_version: cfg.toestemming_versie, bevestiging: true }) });
   stap('testbronnen', { bron: docs.id ? 'aangemaakt' : docs, toestemming: toestemming.status });
   // wacht tot de Hub de koppeling bevestigd heeft en de worker een hartslag heeft gegeven
-  await tot(async () => (await (await fetch(`${A}/`)).text()).includes('Alles gezond'));
-  await meet('gekoppeld', `${A}/`, { bevat: ['pil-neutraal', 'Hub openen', 'Alles gezond'], bevatNiet: ['name="koppelcode"'] });
+  // (een actieve bron zonder afgeronde indexrun is eerlijk "Deels onbekend", nooit "Alles gezond"; S-P5-24)
+  await tot(async () => { const t = await (await fetch(`${A}/`)).text(); return t.includes('Nog geen indexrun afgerond') && !t.includes('niet_bevestigd') && !t.includes('geen_hartslag'); });
+  await meet('gekoppeld', `${A}/`, { bevat: ['pil-neutraal', 'Hub openen', 'Deels onbekend', 'Nog geen indexrun afgerond'], bevatNiet: ['name="koppelcode"', 'Alles gezond'] });
   // een tweede POST op een al gekoppelde dienst: 409 al_gekoppeld, niets naar de Hub (RV7)
   const ctxA = await browser.newContext();
   const pA = await ctxA.newPage();

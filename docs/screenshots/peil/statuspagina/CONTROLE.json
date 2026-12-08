@@ -47,7 +47,7 @@
    "http": 422,
    "code": "koppelcode_ongeldig",
    "herkomst": {
-    "origin": "http://127.0.0.1:38333",
+    "origin": "http://127.0.0.1:33699",
     "sfs": "same-origin",
     "cookie": true
    },
@@ -67,7 +67,7 @@
    "http": 422,
    "code": "hub_weigerde",
    "herkomst": {
-    "origin": "http://127.0.0.1:38333",
+    "origin": "http://127.0.0.1:33699",
     "sfs": "same-origin",
     "cookie": true
    },
@@ -87,7 +87,7 @@
    "http": 403,
    "code": "herkomst_geweigerd",
    "herkomst": {
-    "origin": "http://127.0.0.1:34637",
+    "origin": "http://127.0.0.1:34189",
     "sfs": "same-site",
     "cookie": true
    },
@@ -98,7 +98,7 @@
    "http": 403,
    "code": "herkomst_geweigerd",
    "herkomst": {
-    "origin": "http://aanvaller.voorbeeld:34637",
+    "origin": "http://aanvaller.voorbeeld:34189",
     "sfs": "cross-site",
     "cookie": false
    },
@@ -120,7 +120,7 @@
    "http": 403,
    "code": "host_niet_toegestaan",
    "herkomst": {
-    "origin": "http://zoeken.voorbeeld.nl:38333",
+    "origin": "http://zoeken.voorbeeld.nl:33699",
     "cookie": true
    },
    "velden_leeg_na_antwoord": true,
@@ -139,7 +139,7 @@
    "http": 403,
    "code": "ongeldig_formulier",
    "herkomst": {
-    "origin": "http://127.0.0.1:38333",
+    "origin": "http://127.0.0.1:33699",
     "sfs": "same-origin",
     "cookie": false
    },
@@ -165,7 +165,7 @@
    "http": 200,
    "code": null,
    "herkomst": {
-    "origin": "http://127.0.0.1:38333",
+    "origin": "http://127.0.0.1:33699",
     "sfs": "same-origin",
     "cookie": true
    },
@@ -204,7 +204,7 @@
    "http": 403,
    "code": "ongeldig_formulier",
    "herkomst": {
-    "origin": "http://127.0.0.1:55271",
+    "origin": "http://127.0.0.1:36631",
     "sfs": "same-origin",
     "cookie": false
    },
@@ -3281,17 +3281,19 @@
    "http": 200,
    "problemen": [],
    "axe_overtredingen": 0,
-   "axe_onvolledig": [],
+   "axe_onvolledig": [
+    "color-contrast"
+   ],
    "tekst_min": 8.34,
    "tekst_min_waar": "a",
    "tekst_onder_7": [],
-   "ui_min": 5.89,
-   "ui_min_waar": "span.pil.pil-neutraal",
+   "ui_min": 5.41,
+   "ui_min_waar": "span.pil.pil-onbekend",
    "min_lettermaat": 14,
    "scroll_breedte": 320,
    "inline_links": [],
    "pillen": [
-    "pil-gezond:Alles gezond",
+    "pil-onbekend:Deels onbekend",
     "pil-gezond:Gezond",
     "pil-gezond:Gezond",
     "pil-gezond:Gezond",
@@ -3299,13 +3301,13 @@
     "pil-neutraal:Gekoppeld",
     "pil-gate:Alleen met toestemming",
     "pil-gezond:Gezond",
-    "pil-gate:Niet ingesteld",
+    "pil-verouderd:Verouderd",
     "pil-nog-niet:Nog niet beschikbaar",
     "pil-gate:Niet ingesteld",
     "pil-gate:Niet ingesteld",
     "pil-nog-niet:Nog niet beschikbaar"
    ],
-   "titel": "Zoeken en persoonlijke AI — alles gezond, gekoppeld",
+   "titel": "Zoeken en persoonlijke AI — deels onbekend, gekoppeld",
    "focus": {
     "aantal": 4,
     "eerste": "a \"Naar de inhoud\"",
@@ -3330,7 +3332,9 @@
    "http": 200,
    "problemen": [],
    "axe_overtredingen": 0,
-   "axe_onvolledig": [],
+   "axe_onvolledig": [
+    "color-contrast"
+   ],
    "tekst_min": 10.58,
    "tekst_min_waar": "a",
    "tekst_onder_7": [],
@@ -3340,7 +3344,7 @@
    "scroll_breedte": 320,
    "inline_links": [],
    "pillen": [
-    "pil-gezond:Alles gezond",
+    "pil-onbekend:Deels onbekend",
     "pil-gezond:Gezond",
     "pil-gezond:Gezond",
     "pil-gezond:Gezond",
@@ -3348,13 +3352,13 @@
     "pil-neutraal:Gekoppeld",
     "pil-gate:Alleen met toestemming",
     "pil-gezond:Gezond",
-    "pil-gate:Niet ingesteld",
+    "pil-verouderd:Verouderd",
     "pil-nog-niet:Nog niet beschikbaar",
     "pil-gate:Niet ingesteld",
     "pil-gate:Niet ingesteld",
     "pil-nog-niet:Nog niet beschikbaar"
    ],
-   "titel": "Zoeken en persoonlijke AI — alles gezond, gekoppeld",
+   "titel": "Zoeken en persoonlijke AI — deels onbekend, gekoppeld",
    "focus": {
     "aantal": 4,
     "eerste": "a \"Naar de inhoud\"",
@@ -3369,17 +3373,19 @@
    "http": 200,
    "problemen": [],
    "axe_overtredingen": 0,
-   "axe_onvolledig": [],
+   "axe_onvolledig": [
+    "color-contrast"
+   ],
    "tekst_min": 8.34,
    "tekst_min_waar": "a",
    "tekst_onder_7": [],
-   "ui_min": 5.89,
-   "ui_min_waar": "span.pil.pil-neutraal",
+   "ui_min": 5.41,
+   "ui_min_waar": "span.pil.pil-onbekend",
    "min_lettermaat": 14,
    "scroll_breedte": 360,
    "inline_links": [],
    "pillen": [
-    "pil-gezond:Alles gezond",
+    "pil-onbekend:Deels onbekend",
     "pil-gezond:Gezond",
     "pil-gezond:Gezond",
     "pil-gezond:Gezond",
@@ -3387,13 +3393,13 @@
     "pil-neutraal:Gekoppeld",
     "pil-gate:Alleen met toestemming",
     "pil-gezond:Gezond",
-    "pil-gate:Niet ingesteld",
+    "pil-verouderd:Verouderd",
     "pil-nog-niet:Nog niet beschikbaar",
     "pil-gate:Niet ingesteld",
     "pil-gate:Niet ingesteld",
     "pil-nog-niet:Nog niet beschikbaar"
    ],
-   "titel": "Zoeken en persoonlijke AI — alles gezond, gekoppeld",
+   "titel": "Zoeken en persoonlijke AI — deels onbekend, gekoppeld",
    "focus": {
     "aantal": 4,
     "eerste": "a \"Naar de inhoud\"",
@@ -3408,7 +3414,9 @@
    "http": 200,
    "problemen": [],
    "axe_overtredingen": 0,
-   "axe_onvolledig": [],
+   "axe_onvolledig": [
+    "color-contrast"
+   ],
    "tekst_min": 10.58,
    "tekst_min_waar": "a",
    "tekst_onder_7": [],
@@ -3418,7 +3426,7 @@
    "scroll_breedte": 360,
    "inline_links": [],
    "pillen": [
-    "pil-gezond:Alles gezond",
+    "pil-onbekend:Deels onbekend",
     "pil-gezond:Gezond",
     "pil-gezond:Gezond",
     "pil-gezond:Gezond",
@@ -3426,13 +3434,13 @@
     "pil-neutraal:Gekoppeld",
     "pil-gate:Alleen met toestemming",
     "pil-gezond:Gezond",
-    "pil-gate:Niet ingesteld",
+    "pil-verouderd:Verouderd",
     "pil-nog-niet:Nog niet beschikbaar",
     "pil-gate:Niet ingesteld",
     "pil-gate:Niet ingesteld",
     "pil-nog-niet:Nog niet beschikbaar"
    ],
-   "titel": "Zoeken en persoonlijke AI — alles gezond, gekoppeld",
+   "titel": "Zoeken en persoonlijke AI — deels onbekend, gekoppeld",
    "focus": {
     "aantal": 4,
     "eerste": "a \"Naar de inhoud\"",
@@ -3447,17 +3455,19 @@
    "http": 200,
    "problemen": [],
    "axe_overtredingen": 0,
-   "axe_onvolledig": [],
+   "axe_onvolledig": [
+    "color-contrast"
+   ],
    "tekst_min": 8.34,
    "tekst_min_waar": "a",
    "tekst_onder_7": [],
-   "ui_min": 5.89,
-   "ui_min_waar": "span.pil.pil-neutraal",
+   "ui_min": 5.41,
+   "ui_min_waar": "span.pil.pil-onbekend",
    "min_lettermaat": 14,
    "scroll_breedte": 390,
    "inline_links": [],
    "pillen": [
-    "pil-gezond:Alles gezond",
+    "pil-onbekend:Deels onbekend",
     "pil-gezond:Gezond",
     "pil-gezond:Gezond",
     "pil-gezond:Gezond",
@@ -3465,13 +3475,13 @@
     "pil-neutraal:Gekoppeld",
     "pil-gate:Alleen met toestemming",
     "pil-gezond:Gezond",
-    "pil-gate:Niet ingesteld",
+    "pil-verouderd:Verouderd",
     "pil-nog-niet:Nog niet beschikbaar",
     "pil-gate:Niet ingesteld",
     "pil-gate:Niet ingesteld",
     "pil-nog-niet:Nog niet beschikbaar"
    ],
-   "titel": "Zoeken en persoonlijke AI — alles gezond, gekoppeld",
+   "titel": "Zoeken en persoonlijke AI — deels onbekend, gekoppeld",
    "focus": {
     "aantal": 4,
     "eerste": "a \"Naar de inhoud\"",
@@ -3486,7 +3496,9 @@
    "http": 200,
    "problemen": [],
    "axe_overtredingen": 0,
-   "axe_onvolledig": [],
+   "axe_onvolledig": [
+    "color-contrast"
+   ],
    "tekst_min": 10.58,
    "tekst_min_waar": "a",
    "tekst_onder_7": [],
@@ -3496,7 +3508,7 @@
    "scroll_breedte": 390,
    "inline_links": [],
    "pillen": [
-    "pil-gezond:Alles gezond",
+    "pil-onbekend:Deels onbekend",
     "pil-gezond:Gezond",
     "pil-gezond:Gezond",
     "pil-gezond:Gezond",
@@ -3504,13 +3516,13 @@
     "pil-neutraal:Gekoppeld",
     "pil-gate:Alleen met toestemming",
     "pil-gezond:Gezond",
-    "pil-gate:Niet ingesteld",
+    "pil-verouderd:Verouderd",
     "pil-nog-niet:Nog niet beschikbaar",
     "pil-gate:Niet ingesteld",
     "pil-gate:Niet ingesteld",
     "pil-nog-niet:Nog niet beschikbaar"
    ],
-   "titel": "Zoeken en persoonlijke AI — alles gezond, gekoppeld",
+   "titel": "Zoeken en persoonlijke AI — deels onbekend, gekoppeld",
    "focus": {
     "aantal": 4,
     "eerste": "a \"Naar de inhoud\"",
@@ -3525,17 +3537,19 @@
    "http": 200,
    "problemen": [],
    "axe_overtredingen": 0,
-   "axe_onvolledig": [],
+   "axe_onvolledig": [
+    "color-contrast"
+   ],
    "tekst_min": 8.34,
    "tekst_min_waar": "a",
    "tekst_onder_7": [],
-   "ui_min": 5.89,
-   "ui_min_waar": "span.pil.pil-neutraal",
+   "ui_min": 5.41,
+   "ui_min_waar": "span.pil.pil-onbekend",
    "min_lettermaat": 14,
    "scroll_breedte": 768,
    "inline_links": [],
    "pillen": [
-    "pil-gezond:Alles gezond",
+    "pil-onbekend:Deels onbekend",
     "pil-gezond:Gezond",
     "pil-gezond:Gezond",
     "pil-gezond:Gezond",
@@ -3543,13 +3557,13 @@
     "pil-neutraal:Gekoppeld",
     "pil-gate:Alleen met toestemming",
     "pil-gezond:Gezond",
-    "pil-gate:Niet ingesteld",
+    "pil-verouderd:Verouderd",
     "pil-nog-niet:Nog niet beschikbaar",
     "pil-gate:Niet ingesteld",
     "pil-gate:Niet ingesteld",
     "pil-nog-niet:Nog niet beschikbaar"
    ],
-   "titel": "Zoeken en persoonlijke AI — alles gezond, gekoppeld",
+   "titel": "Zoeken en persoonlijke AI — deels onbekend, gekoppeld",
    "focus": {
     "aantal": 4,
     "eerste": "a \"Naar de inhoud\"",
@@ -3564,7 +3578,9 @@
    "http": 200,
    "problemen": [],
    "axe_overtredingen": 0,
-   "axe_onvolledig": [],
+   "axe_onvolledig": [
+    "color-contrast"
+   ],
    "tekst_min": 10.58,
    "tekst_min_waar": "a",
    "tekst_onder_7": [],
@@ -3574,7 +3590,7 @@
    "scroll_breedte": 768,
    "inline_links": [],
    "pillen": [
-    "pil-gezond:Alles gezond",
+    "pil-onbekend:Deels onbekend",
     "pil-gezond:Gezond",
     "pil-gezond:Gezond",
     "pil-gezond:Gezond",
@@ -3582,13 +3598,13 @@
     "pil-neutraal:Gekoppeld",
     "pil-gate:Alleen met toestemming",
     "pil-gezond:Gezond",
-    "pil-gate:Niet ingesteld",
+    "pil-verouderd:Verouderd",
     "pil-nog-niet:Nog niet beschikbaar",
     "pil-gate:Niet ingesteld",
     "pil-gate:Niet ingesteld",
     "pil-nog-niet:Nog niet beschikbaar"
    ],
-   "titel": "Zoeken en persoonlijke AI — alles gezond, gekoppeld",
+   "titel": "Zoeken en persoonlijke AI — deels onbekend, gekoppeld",
    "focus": {
     "aantal": 4,
     "eerste": "a \"Naar de inhoud\"",
@@ -3603,17 +3619,19 @@
    "http": 200,
    "problemen": [],
    "axe_overtredingen": 0,
-   "axe_onvolledig": [],
+   "axe_onvolledig": [
+    "color-contrast"
+   ],
    "tekst_min": 8.34,
    "tekst_min_waar": "a",
    "tekst_onder_7": [],
-   "ui_min": 5.89,
-   "ui_min_waar": "span.pil.pil-neutraal",
+   "ui_min": 5.41,
+   "ui_min_waar": "span.pil.pil-onbekend",
    "min_lettermaat": 14,
    "scroll_breedte": 1024,
    "inline_links": [],
    "pillen": [
-    "pil-gezond:Alles gezond",
+    "pil-onbekend:Deels onbekend",
     "pil-gezond:Gezond",
     "pil-gezond:Gezond",
     "pil-gezond:Gezond",
@@ -3621,13 +3639,13 @@
     "pil-neutraal:Gekoppeld",
     "pil-gate:Alleen met toestemming",
     "pil-gezond:Gezond",
-    "pil-gate:Niet ingesteld",
+    "pil-verouderd:Verouderd",
     "pil-nog-niet:Nog niet beschikbaar",
     "pil-gate:Niet ingesteld",
     "pil-gate:Niet ingesteld",
     "pil-nog-niet:Nog niet beschikbaar"
    ],
-   "titel": "Zoeken en persoonlijke AI — alles gezond, gekoppeld",
+   "titel": "Zoeken en persoonlijke AI — deels onbekend, gekoppeld",
    "focus": {
     "aantal": 4,
     "eerste": "a \"Naar de inhoud\"",
@@ -3642,7 +3660,9 @@
    "http": 200,
    "problemen": [],
    "axe_overtredingen": 0,
-   "axe_onvolledig": [],
+   "axe_onvolledig": [
+    "color-contrast"
+   ],
    "tekst_min": 10.58,
    "tekst_min_waar": "a",
    "tekst_onder_7": [],
@@ -3652,7 +3672,7 @@
    "scroll_breedte": 1024,
    "inline_links": [],
    "pillen": [
-    "pil-gezond:Alles gezond",
+    "pil-onbekend:Deels onbekend",
     "pil-gezond:Gezond",
     "pil-gezond:Gezond",
     "pil-gezond:Gezond",
@@ -3660,13 +3680,13 @@
     "pil-neutraal:Gekoppeld",
     "pil-gate:Alleen met toestemming",
     "pil-gezond:Gezond",
-    "pil-gate:Niet ingesteld",
+    "pil-verouderd:Verouderd",
     "pil-nog-niet:Nog niet beschikbaar",
     "pil-gate:Niet ingesteld",
     "pil-gate:Niet ingesteld",
     "pil-nog-niet:Nog niet beschikbaar"
    ],
-   "titel": "Zoeken en persoonlijke AI — alles gezond, gekoppeld",
+   "titel": "Zoeken en persoonlijke AI — deels onbekend, gekoppeld",
    "focus": {
     "aantal": 4,
     "eerste": "a \"Naar de inhoud\"",
@@ -3681,17 +3701,19 @@
    "http": 200,
    "problemen": [],
    "axe_overtredingen": 0,
-   "axe_onvolledig": [],
+   "axe_onvolledig": [
+    "color-contrast"
+   ],
    "tekst_min": 8.34,
    "tekst_min_waar": "a",
    "tekst_onder_7": [],
-   "ui_min": 5.89,
-   "ui_min_waar": "span.pil.pil-neutraal",
+   "ui_min": 5.41,
+   "ui_min_waar": "span.pil.pil-onbekend",
    "min_lettermaat": 14,
    "scroll_breedte": 1440,
    "inline_links": [],
    "pillen": [
-    "pil-gezond:Alles gezond",
+    "pil-onbekend:Deels onbekend",
     "pil-gezond:Gezond",
     "pil-gezond:Gezond",
     "pil-gezond:Gezond",
@@ -3699,13 +3721,13 @@
     "pil-neutraal:Gekoppeld",
     "pil-gate:Alleen met toestemming",
     "pil-gezond:Gezond",
-    "pil-gate:Niet ingesteld",
+    "pil-verouderd:Verouderd",
     "pil-nog-niet:Nog niet beschikbaar",
     "pil-gate:Niet ingesteld",
     "pil-gate:Niet ingesteld",
     "pil-nog-niet:Nog niet beschikbaar"
    ],
-   "titel": "Zoeken en persoonlijke AI — alles gezond, gekoppeld",
+   "titel": "Zoeken en persoonlijke AI — deels onbekend, gekoppeld",
    "focus": {
     "aantal": 4,
     "eerste": "a \"Naar de inhoud\"",
@@ -3720,7 +3742,9 @@
    "http": 200,
    "problemen": [],
    "axe_overtredingen": 0,
-   "axe_onvolledig": [],
+   "axe_onvolledig": [
+    "color-contrast"
+   ],
    "tekst_min": 10.58,
    "tekst_min_waar": "a",
    "tekst_onder_7": [],
@@ -3730,7 +3754,7 @@
    "scroll_breedte": 1440,
    "inline_links": [],
    "pillen": [
-    "pil-gezond:Alles gezond",
+    "pil-onbekend:Deels onbekend",
     "pil-gezond:Gezond",
     "pil-gezond:Gezond",
     "pil-gezond:Gezond",
@@ -3738,13 +3762,13 @@
     "pil-neutraal:Gekoppeld",
     "pil-gate:Alleen met toestemming",
     "pil-gezond:Gezond",
-    "pil-gate:Niet ingesteld",
+    "pil-verouderd:Verouderd",
     "pil-nog-niet:Nog niet beschikbaar",
     "pil-gate:Niet ingesteld",
     "pil-gate:Niet ingesteld",
     "pil-nog-niet:Nog niet beschikbaar"
    ],
-   "titel": "Zoeken en persoonlijke AI — alles gezond, gekoppeld",
+   "titel": "Zoeken en persoonlijke AI — deels onbekend, gekoppeld",
    "focus": {
     "aantal": 4,
     "eerste": "a \"Naar de inhoud\"",
@@ -3757,7 +3781,9 @@
    "breedte": 390,
    "thema": "forced-colors",
    "problemen": [],
-   "onbekend_randen": []
+   "onbekend_randen": [
+    "dashed"
+   ]
   },
   {
    "toestand": "ontkoppeld",
@@ -4267,7 +4293,9 @@
    "http": 200,
    "problemen": [],
    "axe_overtredingen": 0,
-   "axe_onvolledig": [],
+   "axe_onvolledig": [
+    "color-contrast"
+   ],
    "tekst_min": 8.34,
    "tekst_min_waar": "a",
    "tekst_onder_7": [],
@@ -4286,7 +4314,7 @@
     "pil-niet-gekoppeld:Ingetrokken",
     "pil-gate:Alleen met toestemming",
     "pil-gezond:Gezond",
-    "pil-gate:Niet ingesteld",
+    "pil-verouderd:Verouderd",
     "pil-nog-niet:Nog niet beschikbaar",
     "pil-gate:Niet ingesteld",
     "pil-gate:Niet ingesteld",
@@ -4317,7 +4345,9 @@
    "http": 200,
    "problemen": [],
    "axe_overtredingen": 0,
-   "axe_onvolledig": [],
+   "axe_onvolledig": [
+    "color-contrast"
+   ],
    "tekst_min": 10.58,
    "tekst_min_waar": "a",
    "tekst_onder_7": [],
@@ -4336,7 +4366,7 @@
     "pil-niet-gekoppeld:Ingetrokken",
     "pil-gate:Alleen met toestemming",
     "pil-gezond:Gezond",
-    "pil-gate:Niet ingesteld",
+    "pil-verouderd:Verouderd",
     "pil-nog-niet:Nog niet beschikbaar",
     "pil-gate:Niet ingesteld",
     "pil-gate:Niet ingesteld",
@@ -4357,7 +4387,9 @@
    "http": 200,
    "problemen": [],
    "axe_overtredingen": 0,
-   "axe_onvolledig": [],
+   "axe_onvolledig": [
+    "color-contrast"
+   ],
    "tekst_min": 8.34,
    "tekst_min_waar": "a",
    "tekst_onder_7": [],
@@ -4376,7 +4408,7 @@
     "pil-niet-gekoppeld:Ingetrokken",
     "pil-gate:Alleen met toestemming",
     "pil-gezond:Gezond",
-    "pil-gate:Niet ingesteld",
+    "pil-verouderd:Verouderd",
     "pil-nog-niet:Nog niet beschikbaar",
     "pil-gate:Niet ingesteld",
     "pil-gate:Niet ingesteld",
@@ -4397,7 +4429,9 @@
    "http": 200,
    "problemen": [],
    "axe_overtredingen": 0,
-   "axe_onvolledig": [],
+   "axe_onvolledig": [
+    "color-contrast"
+   ],
    "tekst_min": 10.58,
    "tekst_min_waar": "a",
    "tekst_onder_7": [],
@@ -4416,7 +4450,7 @@
     "pil-niet-gekoppeld:Ingetrokken",
     "pil-gate:Alleen met toestemming",
     "pil-gezond:Gezond",
-    "pil-gate:Niet ingesteld",
+    "pil-verouderd:Verouderd",
     "pil-nog-niet:Nog niet beschikbaar",
     "pil-gate:Niet ingesteld",
     "pil-gate:Niet ingesteld",
@@ -4437,7 +4471,9 @@
    "http": 200,
    "problemen": [],
    "axe_overtredingen": 0,
-   "axe_onvolledig": [],
+   "axe_onvolledig": [
+    "color-contrast"
+   ],
    "tekst_min": 8.34,
    "tekst_min_waar": "a",
    "tekst_onder_7": [],
@@ -4456,7 +4492,7 @@
     "pil-niet-gekoppeld:Ingetrokken",
     "pil-gate:Alleen met toestemming",
     "pil-gezond:Gezond",
-    "pil-gate:Niet ingesteld",
+    "pil-verouderd:Verouderd",
     "pil-nog-niet:Nog niet beschikbaar",
     "pil-gate:Niet ingesteld",
     "pil-gate:Niet ingesteld",
@@ -4477,7 +4513,9 @@
    "http": 200,
    "problemen": [],
    "axe_overtredingen": 0,
-   "axe_onvolledig": [],
+   "axe_onvolledig": [
+    "color-contrast"
+   ],
    "tekst_min": 10.58,
    "tekst_min_waar": "a",
    "tekst_onder_7": [],
@@ -4496,7 +4534,7 @@
     "pil-niet-gekoppeld:Ingetrokken",
     "pil-gate:Alleen met toestemming",
     "pil-gezond:Gezond",
-    "pil-gate:Niet ingesteld",
+    "pil-verouderd:Verouderd",
     "pil-nog-niet:Nog niet beschikbaar",
     "pil-gate:Niet ingesteld",
     "pil-gate:Niet ingesteld",
@@ -4517,7 +4555,9 @@
    "http": 200,
    "problemen": [],
    "axe_overtredingen": 0,
-   "axe_onvolledig": [],
+   "axe_onvolledig": [
+    "color-contrast"
+   ],
    "tekst_min": 8.34,
    "tekst_min_waar": "a",
    "tekst_onder_7": [],
@@ -4536,7 +4576,7 @@
     "pil-niet-gekoppeld:Ingetrokken",
     "pil-gate:Alleen met toestemming",
     "pil-gezond:Gezond",
-    "pil-gate:Niet ingesteld",
+    "pil-verouderd:Verouderd",
     "pil-nog-niet:Nog niet beschikbaar",
     "pil-gate:Niet ingesteld",
     "pil-gate:Niet ingesteld",
@@ -4557,7 +4597,9 @@
    "http": 200,
    "problemen": [],
    "axe_overtredingen": 0,
-   "axe_onvolledig": [],
+   "axe_onvolledig": [
+    "color-contrast"
+   ],
    "tekst_min": 10.58,
    "tekst_min_waar": "a",
    "tekst_onder_7": [],
@@ -4576,7 +4618,7 @@
     "pil-niet-gekoppeld:Ingetrokken",
     "pil-gate:Alleen met toestemming",
     "pil-gezond:Gezond",
-    "pil-gate:Niet ingesteld",
+    "pil-verouderd:Verouderd",
     "pil-nog-niet:Nog niet beschikbaar",
     "pil-gate:Niet ingesteld",
     "pil-gate:Niet ingesteld",
@@ -4597,7 +4639,9 @@
    "http": 200,
    "problemen": [],
    "axe_overtredingen": 0,
-   "axe_onvolledig": [],
+   "axe_onvolledig": [
+    "color-contrast"
+   ],
    "tekst_min": 8.34,
    "tekst_min_waar": "a",
    "tekst_onder_7": [],
@@ -4616,7 +4660,7 @@
     "pil-niet-gekoppeld:Ingetrokken",
     "pil-gate:Alleen met toestemming",
     "pil-gezond:Gezond",
-    "pil-gate:Niet ingesteld",
+    "pil-verouderd:Verouderd",
     "pil-nog-niet:Nog niet beschikbaar",
     "pil-gate:Niet ingesteld",
     "pil-gate:Niet ingesteld",
@@ -4637,7 +4681,9 @@
    "http": 200,
    "problemen": [],
    "axe_overtredingen": 0,
-   "axe_onvolledig": [],
+   "axe_onvolledig": [
+    "color-contrast"
+   ],
    "tekst_min": 10.58,
    "tekst_min_waar": "a",
    "tekst_onder_7": [],
@@ -4656,7 +4702,7 @@
     "pil-niet-gekoppeld:Ingetrokken",
     "pil-gate:Alleen met toestemming",
     "pil-gezond:Gezond",
-    "pil-gate:Niet ingesteld",
+    "pil-verouderd:Verouderd",
     "pil-nog-niet:Nog niet beschikbaar",
     "pil-gate:Niet ingesteld",
     "pil-gate:Niet ingesteld",
@@ -4677,7 +4723,9 @@
    "http": 200,
    "problemen": [],
    "axe_overtredingen": 0,
-   "axe_onvolledig": [],
+   "axe_onvolledig": [
+    "color-contrast"
+   ],
    "tekst_min": 8.34,
    "tekst_min_waar": "a",
    "tekst_onder_7": [],
@@ -4696,7 +4744,7 @@
     "pil-niet-gekoppeld:Ingetrokken",
     "pil-gate:Alleen met toestemming",
     "pil-gezond:Gezond",
-    "pil-gate:Niet ingesteld",
+    "pil-verouderd:Verouderd",
     "pil-nog-niet:Nog niet beschikbaar",
     "pil-gate:Niet ingesteld",
     "pil-gate:Niet ingesteld",
@@ -4717,7 +4765,9 @@
    "http": 200,
    "problemen": [],
    "axe_overtredingen": 0,
-   "axe_onvolledig": [],
+   "axe_onvolledig": [
+    "color-contrast"
+   ],
    "tekst_min": 10.58,
    "tekst_min_waar": "a",
    "tekst_onder_7": [],
@@ -4736,7 +4786,7 @@
     "pil-niet-gekoppeld:Ingetrokken",
     "pil-gate:Alleen met toestemming",
     "pil-gezond:Gezond",
-    "pil-gate:Niet ingesteld",
+    "pil-verouderd:Verouderd",
     "pil-nog-niet:Nog niet beschikbaar",
     "pil-gate:Niet ingesteld",
     "pil-gate:Niet ingesteld",

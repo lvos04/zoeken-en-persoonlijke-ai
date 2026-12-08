@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 
-from search_ai.search.models import IndexRun
+from search_ai.search.models import IndexRun, IndexSource
 from search_ai.timeutil import utcnow
 from search_ai.worker import Worker
 from tests.conftest import FakeHub, pair
@@ -122,6 +122,32 @@ def test_ingestelde_onbereikbare_model_app_is_degraded_engine_unavailable(maak: 
     for naam in ("taalmodel", "spraak_tts"):
         assert (checks[naam]["status"], checks[naam]["reason_code"]) == ("degraded", "engine_unavailable")
     assert h["status"] == "degraded" and "pil-gezond" not in totaal(c)
+    assert TYPEN in c.get("/").text.split("Spraak en persoonlijke AI")[1].split("Spraak herkennen")[0]
+
+
+@pytest.mark.parametrize("ip", ["1.1.1.1", "100.64.0.10"])
+def test_verboden_opgelost_adres_geeft_geen_verbinding_en_nooit_gezond(
+    maak: Any, svc: Any, monkeypatch: pytest.MonkeyPatch, ip: str
+) -> None:
+    c = maak(local_llm_url="http://llm-app:11434", allow_loopback_hub=True, tts_address="tts-app:10200")
+    verbonden: list[Any] = []
+    monkeypatch.setattr(socket, "getaddrinfo", lambda host, port, *a, **k: [(2, 1, 6, "", (ip, port))])
+    monkeypatch.setattr(socket.socket, "connect", lambda self, addr: verbonden.append(addr))
+    _, checks = health(c, svc)
+    assert verbonden == []
+    for naam in ("taalmodel", "spraak_tts"):
+        assert (checks[naam]["status"], checks[naam]["reason_code"]) == ("degraded", "engine_unavailable")
+
+
+def test_actieve_bron_zonder_indexrun_is_niet_gezond_en_zegt_dat(maak: Any, svc: Any) -> None:
+    c = maak()
+    zonder = c.get("/").text
+    assert "voeg een bron toe en geef toestemming" in zonder
+    with c.app.state.db.sessions() as sess:
+        sess.add(IndexSource(kind="files", name="Test", owner_sub="u", status="active", created_by="u", updated_by="u"))
+        sess.commit()
+    page = c.get("/").text
+    assert "Nog geen indexrun afgerond" in page and "voeg een bron toe" not in page and "pil-gezond" not in totaal(c)
 
 
 def test_model_app_die_uit_staat_is_geen_check_en_maakt_totaal_niet_slechter(maak: Any, svc: Any) -> None:

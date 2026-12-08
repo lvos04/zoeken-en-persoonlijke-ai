@@ -69,6 +69,10 @@ def _health(**afwijkend: tuple[str, str | None]) -> list[dict[str, Any]]:
     return out
 
 
+def _p5(naam: str, status: str, code: str | None) -> dict[str, Any]:
+    return {"name": naam, "status": status, "reason_code": code, "observed_at": "2026-11-09T10:50:00+00:00"}
+
+
 # naam → (PageInput, schermafdruk ja/nee). De vijf toestanden van de opdracht krijgen schermafdrukken; de andere lopen
 # mee in axe/overloop/CSP en in de unit-tests. Peil 1.1.1: ook koppelen bezig, onleesbaar als blijvende toestand (zonder
 # rol), de herkomstweigering, een adres zonder koppelmogelijkheid, een verouderde worker en een beperkt dienstblok.
@@ -93,7 +97,7 @@ def toestanden() -> dict[str, tuple[PageInput, bool]]:
                 ready=True,
                 checks=OK,
                 doc=_linked(),
-                health=gezond,
+                health=[*gezond, _p5("indexering", "healthy", None)],
                 **{**base, "per_status": {"active": 2, "paused": 1}},
             ),
             True,
@@ -183,6 +187,59 @@ def toestanden() -> dict[str, tuple[PageInput, bool]]:
                     },
                 ],
                 **base,
+            ),
+            False,
+        ),
+        "indexrun-mislukt": (
+            PageInput(
+                ready=True,
+                checks=OK,
+                doc=_linked(),
+                health=[*gezond, _p5("indexering", "degraded", "laatste_run_mislukt")],
+                **{**base, "per_status": {"active": 1}},
+            ),
+            False,
+        ),
+        "indexrun-verouderd": (
+            PageInput(
+                ready=True,
+                checks=OK,
+                doc=_linked(),
+                health=[*gezond, _p5("indexering", "unknown", "meting_verouderd")],
+                **{**base, "per_status": {"active": 1}},
+            ),
+            False,
+        ),
+        "actieve-bron-zonder-run": (
+            PageInput(ready=True, checks=OK, doc=_linked(), health=gezond, **{**base, "per_status": {"active": 1}}),
+            False,
+        ),
+        "model-app-onbereikbaar": (
+            PageInput(
+                ready=True,
+                checks=OK,
+                doc=_linked(),
+                health=[
+                    *gezond,
+                    _p5("taalmodel", "degraded", "engine_unavailable"),
+                    _p5("spraak_tts", "degraded", "engine_unavailable"),
+                ],
+                **base,
+            ),
+            False,
+        ),
+        "model-apps-gezond": (
+            PageInput(
+                ready=True,
+                checks=OK,
+                doc=_linked(),
+                health=[
+                    *gezond,
+                    _p5("indexering", "healthy", None),
+                    _p5("taalmodel", "healthy", None),
+                    _p5("spraak_tts", "healthy", None),
+                ],
+                **{**base, "per_status": {"active": 1}},
             ),
             False,
         ),

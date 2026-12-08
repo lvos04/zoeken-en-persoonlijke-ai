@@ -9,7 +9,7 @@ is een wijziging van de ontwerptaal en hoort hier niet.
 
 | Rij | Gebouwd en in gebruik | Gebouwd maar uit (geen model-app of nog geen run) | Niet gebouwd, open besluit |
 |---|---|---|---|
-| **Indexeren** | `gezond` *Gezond*: "In gebruik; laatste indexrun <tijd>." | `gate` *Niet ingesteld*: "Nog geen bron geïndexeerd: voeg een bron toe en geef toestemming." (geen check in de connector) | n.v.t. |
+| **Indexeren** | `gezond` *Gezond*: "In gebruik; laatste indexrun <tijd>." | `gate` *Niet ingesteld*: "Nog geen bron geïndexeerd: voeg een bron toe en geef toestemming." (geen check in de connector). Wel een actieve bron maar nog geen afgeronde run: `verouderd` *Verouderd* (telt als Onbekend, nooit groen): "Nog geen indexrun afgerond voor de actieve bron." | n.v.t. |
 | **Semantisch zoeken** | n.v.t. | n.v.t. | `nog-niet` *Nog niet beschikbaar*: "Besluit BG-06: embeddings staan uit." |
 | **Vraag-en-antwoord met bronnen** | `gezond`: passages met bron en een antwoord via de lokale taalmodel-app | `gate` *Niet ingesteld*: "Geen taalmodel-app ingesteld: je krijgt passages met bron, geen uitgeschreven antwoord." | n.v.t. |
 | **Spraak en persoonlijke AI** | `gezond`: getypte sessies, intenties en uitspraak (tts); vaste zin | `gate` *Niet ingesteld*: getypte sessies en intenties werken, geen tts-app ingesteld; vaste zin | n.v.t. |

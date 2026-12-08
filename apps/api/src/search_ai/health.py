@@ -5,7 +5,9 @@ het verschil ("Gereed", §3.7)."""
 
 from __future__ import annotations
 
+import ipaddress
 import socket
+import time
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -171,13 +173,29 @@ def indexing_check(session: Session) -> dict[str, Any] | None:
 
 
 def _reachable(target: tuple[str, int] | None) -> bool:
+    """TCP-proef met dezelfde adresregels als de echte clients (§1: alleen loopback/RFC 1918/ULA, nooit ``100.64.0.0/10``
+    of openbare adressen) en één totaaldeadline over resolutie en alle adressen. Eén verboden adres: geen verbinding."""
     if target is None:
         return False
+    host, port = target
+    deadline = time.monotonic() + ENGINE_PROBE_TIMEOUT_S
     try:
-        socket.create_connection(target, ENGINE_PROBE_TIMEOUT_S).close()
-    except OSError:
+        addrs = {str(i[4][0]) for i in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)}
+        ips = [ipaddress.ip_address(a) for a in addrs]  # een adres met %zone is geen geldig IP en valt af
+    except (OSError, ValueError):
         return False
-    return True
+    if not ips or not all(tts.ip_allowed(ip) for ip in ips):
+        return False
+    for addr in sorted(addrs):
+        left = deadline - time.monotonic()
+        if left <= 0:
+            return False
+        try:
+            socket.create_connection((addr, port), left).close()
+        except OSError:
+            continue
+        return True
+    return False
 
 
 def _llm_target(settings: Any) -> tuple[str, int] | None:
