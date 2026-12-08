@@ -287,3 +287,24 @@ def test_real_hub_lifecycle(lab: Lab) -> None:
     _wait(lambda: lab.link()["state"] == "ingetrokken")
     r = lab.api("GET", "/connector/v1/discover", tok)
     assert r.status_code == 401 and r.json()["details"]["reason"] == "revoked"
+
+
+def test_real_hub_has_the_routes_the_intent_router_uses() -> None:
+    """S-P5-21 (V-001): elke Hub-route die de intentrouter aanroept bestaat in de echte Hub-code, met die methode."""
+    code = (
+        "import json; from hub.openapi_export import build_spec; "
+        "print(json.dumps({p: sorted(v) for p, v in build_spec()['paths'].items()}))"
+    )
+    out = subprocess.run([HUB_PYTHON, "-c", code], capture_output=True, text=True, timeout=120, check=True).stdout
+    paths = json.loads(out.strip().splitlines()[-1])
+    used = {
+        "/api/v1/apps": "get",
+        "/api/v1/kosten": "get",
+        "/api/v1/monitoring/health": "get",
+        "/api/v1/incidents": "get",
+        "/api/v1/incidents/downloadketen/{wanted_id}": "get",
+        "/api/v1/actions/noodstop": "get",
+        "/api/v1/actions": "post",
+    }
+    for path, method in used.items():
+        assert method in paths.get(path, []), (path, method)

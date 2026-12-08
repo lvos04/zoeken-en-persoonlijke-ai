@@ -13,7 +13,7 @@ from ..models import IdempotencyRecord
 from ..search.retention import keep_days
 from ..security.auth import Principal
 from ..timeutil import utcnow
-from .models import AudioConsent, Transcript, VoiceSession
+from .models import AudioConsent, ContextScope, Transcript, VoiceSession
 
 MAX_TURNS = 500
 
@@ -95,6 +95,11 @@ def finish(session: Session, vs: VoiceSession, status: str, reason: str) -> None
     alleen met toestemming ``transcript_retention`` voor dit apparaat."""
     now = utcnow()
     vs.status, vs.ended_at, vs.end_reason = status, now, reason
+    session.execute(  # einde van de sessie maakt de context van die sessie direct ongeldig (B15-005)
+        update(ContextScope)
+        .where(ContextScope.session_id == vs.id, ContextScope.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
     days = keep_days(session, "voice_transcript")
     if days > 0 and has_consent_by_sub(session, vs):
         session.execute(

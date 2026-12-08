@@ -180,7 +180,9 @@ def _heartbeat(client: Any) -> None:
 def test_voice_capabilities_are_honest(paired_client: Any, auth: Auth) -> None:
     st = paired_client.get("/voice/v1/status", headers=auth("viewer")).json()
     assert st["capabilities"]["typed_chat"] == "available"
-    assert {v for k, v in st["capabilities"].items() if k != "typed_chat"} == {"capability_unavailable"}
+    assert {v for k, v in st["capabilities"].items() if k not in ("typed_chat", "intent_router")} == {
+        "capability_unavailable"
+    }
     assert st["privacy"]["ruwe_audio_opslaan"] is False
     r = paired_client.post("/voice/v1/sessions", headers=auth("viewer"))
     assert r.status_code == 400 and r.json()["code"] == "idempotency_key_required"  # contract 1.3 §5

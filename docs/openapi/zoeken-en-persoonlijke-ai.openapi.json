@@ -139,6 +139,56 @@
         "title": "ConsentIn",
         "type": "object"
       },
+      "ContextCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "bevestiging": {
+            "const": true,
+            "title": "Bevestiging",
+            "type": "boolean"
+          },
+          "context_kind": {
+            "enum": [
+              "room",
+              "profile",
+              "device"
+            ],
+            "title": "Context Kind",
+            "type": "string"
+          },
+          "context_ref": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Context Ref",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          }
+        },
+        "required": [
+          "context_kind",
+          "context_ref",
+          "bevestiging",
+          "expires_at"
+        ],
+        "title": "ContextCreate",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2425,6 +2475,141 @@
         ]
       }
     },
+    "/voice/v1/contexts": {
+      "get": {
+        "operationId": "list_contexts_voice_v1_contexts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Contexts Voice V1 Contexts Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Eigen context (kamer, profiel, apparaat) met verlooptijd",
+        "tags": [
+          "spraak (B15)"
+        ]
+      },
+      "post": {
+        "operationId": "grant_context_voice_v1_contexts_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Context toestaan (expliciete toestemming, met verlooptijd)",
+        "tags": [
+          "spraak (B15)"
+        ]
+      }
+    },
+    "/voice/v1/contexts/{context_id}/revoke": {
+      "post": {
+        "operationId": "revoke_context_voice_v1_contexts__context_id__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "context_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Context Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Context intrekken (werkt direct)",
+        "tags": [
+          "spraak (B15)"
+        ]
+      }
+    },
     "/voice/v1/sessions": {
       "get": {
         "operationId": "list_sessions_voice_v1_sessions_get",
@@ -2920,6 +3105,73 @@
           }
         },
         "summary": "Herkende tekst bevestigen",
+        "tags": [
+          "spraak (B15)"
+        ]
+      }
+    },
+    "/voice/v1/sessions/{session_id}/transcripts/{transcript_id}/intent": {
+      "post": {
+        "operationId": "route_transcript_intent_voice_v1_sessions__session_id__transcripts__transcript_id__intent_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "transcript_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Transcript Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Intentie bepalen: leesvraag met bron, of hoogstens een voorstel bij de Hub (nooit uitvoeren)",
         "tags": [
           "spraak (B15)"
         ]

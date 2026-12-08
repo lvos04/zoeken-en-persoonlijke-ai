@@ -25,8 +25,8 @@ from ..pagination import MAX_LIMIT, offset_page
 from ..redact import redact_document_text
 from ..security.auth import Principal, current_principal, require_user_context
 from ..timeutil import iso, utcnow
-from . import service
-from .models import AudioConsent, Transcript, VoiceSession
+from . import intents, service
+from .models import AudioConsent, ContextScope, Transcript, VoiceSession
 
 router = APIRouter(prefix=VOICE_PREFIX, tags=["spraak (B15)"])
 
@@ -34,7 +34,7 @@ CAPABILITIES = {
     "typed_chat": "available",
     "stt": "capability_unavailable",
     "tts": "capability_unavailable",
-    "intent_router": "capability_unavailable",
+    "intent_router": "available",
     "local_llm": "capability_unavailable",
 }
 CONSENT_TEXT_VERSION = "b15-2026-12"
@@ -54,6 +54,15 @@ class SessionCreate(BaseModel):
 class TurnCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+
+
+class ContextCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    context_kind: Literal["room", "profile", "device"]
+    context_ref: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    session_id: uuid.UUID | None = None
+    bevestiging: Literal[True]
+    expires_at: AwareDatetime
 
 
 class ConsentCreate(BaseModel):
@@ -410,3 +419,131 @@ def revoke_consent(
         return 200, _consent_view(c), {}
 
     return run_idempotent(request, session, p, key, {"id": str(consent_id)}, action)
+
+
+# ------------------------------------------------------------------ intenties en context (S-P5-21)
+def _context_view(c: ContextScope) -> dict[str, Any]:
+    return {
+        "id": str(c.id),
+        "context_kind": c.context_kind,
+        "context_ref": c.context_ref,
+        "session_id": str(c.session_id) if c.session_id else None,
+        "granted_at": iso(c.granted_at),
+        "expires_at": iso(c.expires_at),
+        "revoked_at": iso(c.revoked_at) if c.revoked_at else None,
+    }
+
+
+@router.get("/contexts", summary="Eigen context (kamer, profiel, apparaat) met verlooptijd")
+def list_contexts(
+    session: Session = Depends(get_session), p: Principal = Depends(require_user_context)
+) -> dict[str, Any]:
+    rows = session.scalars(
+        select(ContextScope).where(ContextScope.principal_sub == p.subject).order_by(ContextScope.granted_at)
+    )
+    return {"items": [_context_view(c) for c in rows], "observed_at": iso(utcnow())}
+
+
+@router.post("/contexts", status_code=201, summary="Context toestaan (expliciete toestemming, met verlooptijd)")
+def grant_context(
+    body: ContextCreate,
+    request: Request,
+    session: Session = Depends(get_session),
+    p: Principal = Depends(require_user_context),
+    key: uuid.UUID = Depends(idempotency_key),
+    tid: str = Depends(trace_id),
+) -> JSONResponse:
+    now = utcnow()
+    if body.expires_at <= now:
+        raise ApiError(422, "verlopen_toestemming", "De einddatum van de context ligt in het verleden.")
+    if body.expires_at > now + timedelta(seconds=MAX_TTL_S):
+        raise ApiError(422, "verloop_te_lang", "Context mag hooguit 8 uur geldig zijn.")
+
+    def action() -> tuple[int, Any, dict[str, str]]:
+        if body.session_id is not None:
+            service.owned_session(session, p, body.session_id)
+        c = ContextScope(
+            session_id=body.session_id,
+            principal_sub=p.subject,
+            context_kind=body.context_kind,
+            context_ref=body.context_ref,
+            granted_by=p.subject,
+            expires_at=body.expires_at,
+        )
+        session.add(c)
+        session.flush()
+        _audit(session, p, tid, "voice.context.granted", "context_scope", c.id, f"Context {body.context_kind} gegeven.")
+        return 201, _context_view(c), {}
+
+    return run_idempotent(request, session, p, key, body.model_dump(mode="json"), action)
+
+
+@router.post("/contexts/{context_id}/revoke", summary="Context intrekken (werkt direct)")
+def revoke_context(
+    context_id: uuid.UUID,
+    request: Request,
+    session: Session = Depends(get_session),
+    p: Principal = Depends(require_user_context),
+    key: uuid.UUID = Depends(idempotency_key),
+    tid: str = Depends(trace_id),
+) -> JSONResponse:
+    def action() -> tuple[int, Any, dict[str, str]]:
+        c = session.scalars(
+            select(ContextScope).where(ContextScope.id == context_id, ContextScope.principal_sub == p.subject)
+        ).first()
+        if c is None:
+            raise not_found("Context")
+        if c.revoked_at is None:
+            c.revoked_at = utcnow()
+            _audit(session, p, tid, "voice.context.revoked", "context_scope", c.id, "Context ingetrokken.")
+        return 200, _context_view(c), {}
+
+    return run_idempotent(request, session, p, key, {"id": str(context_id)}, action)
+
+
+@router.post(
+    "/sessions/{session_id}/transcripts/{transcript_id}/intent",
+    summary="Intentie bepalen: leesvraag met bron, of hoogstens een voorstel bij de Hub (nooit uitvoeren)",
+)
+def route_transcript_intent(
+    session_id: uuid.UUID,
+    transcript_id: uuid.UUID,
+    request: Request,
+    session: Session = Depends(get_session),
+    p: Principal = Depends(require_user_context),
+    key: uuid.UUID = Depends(idempotency_key),
+    tid: str = Depends(trace_id),
+) -> JSONResponse:
+    def action() -> tuple[int, Any, dict[str, str]]:
+        vs = service.owned_session(session, p, session_id, lock=True)
+        service.require_active(session, vs)
+        t = session.scalars(
+            select(Transcript).where(Transcript.id == transcript_id, Transcript.session_id == vs.id)
+        ).first()
+        if t is None or t.role != "user":
+            raise not_found("Transcript")
+        token = request.headers.get("Authorization", "").partition(" ")[2].strip()
+        caller = intents.HubCaller(request.app.state.hub, request.app.state.hub_link.read_safe().get("hub_url"), token)
+        iid = uuid.uuid4()
+        out = intents.route_intent(session, vs, p, t, caller, intent_id=iid)
+        intents.record(session, vs, t, out, iid)
+        _audit(session, p, tid, "voice.intent.routed", "intent", iid, f"Intentie {out.intent_name}: {out.decision}.")
+        return (
+            201,
+            {
+                "id": str(iid),
+                "intent_name": out.intent_name,
+                "decision": out.decision,
+                "reason_code": out.reason_code,
+                "proposal_ref": out.proposal_ref,
+                "message_nl": out.message_nl,
+                "answer": out.answer,
+                "citations": out.citations,
+                "context": out.context,
+                "candidates": out.candidates,
+                "observed_at": iso(utcnow()),
+            },
+            {},
+        )
+
+    return run_idempotent(request, session, p, key, {"id": str(session_id), "transcript": str(transcript_id)}, action)
