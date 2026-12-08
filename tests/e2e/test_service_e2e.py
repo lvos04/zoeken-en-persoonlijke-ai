@@ -213,7 +213,7 @@ def test_02_b07_001_flow_over_http(stack: Stack) -> None:
 def test_03_connector_with_hub_service_jwt(stack: Stack) -> None:
     hdr = stack.service()
     d = httpx.get(f"{stack.api}/connector/v1/discover", headers=hdr).json()
-    assert d["functions"]["search.ingest"] == "capability_unavailable"
+    assert d["functions"]["search.semantic"].startswith("capability_unavailable")
     assert httpx.post(f"{stack.api}/connector/v1/apply", headers=hdr).status_code == 501
     assert httpx.get(f"{stack.api}/search/v1/search", params={"q": "x"}, headers=hdr).status_code == 403
     link = httpx.get(f"{stack.api}/connector/v1/hub-link", headers=hdr).json()

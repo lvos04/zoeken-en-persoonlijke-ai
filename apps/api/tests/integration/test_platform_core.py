@@ -146,9 +146,9 @@ def test_connector_contract(paired_client: Any, auth: Auth, svc: Auth, shares: A
     assert {"database", "worker", "jobs", "hub_link"} <= set(checks)
     assert health["status"] == "healthy"
     disc = paired_client.get("/connector/v1/discover", headers=svc()).json()
-    assert disc["functions"]["search.ingest"] == "capability_unavailable" and disc["functions"]["voice"].startswith(
-        "getypte sessies"
-    )
+    assert not disc["functions"]["search.ingest"].startswith("capability_unavailable") and disc["functions"][
+        "voice"
+    ].startswith("getypte sessies")
 
 
 def test_events_pushed_to_hub_inbox(paired_client: Any, auth: Auth, fake_hub: FakeHub, shares: Any) -> None:

@@ -77,15 +77,7 @@ def discover(request: Request, _p: Principal = Depends(require_connector_reader)
         # open instellingen (gates): geen gezondheid, wel iets wat de beheerder nog moet doen
         "instellingen": {"leeswortels": "ingesteld" if _roots_configured(request) else "niet_ingesteld"},
         "unbuilt_item_types": UNBUILT_ITEM_TYPES,
-        "functions": {
-            "search.fulltext": "beschikbaar (ACL vóór ranking; index leeg zolang ingest ontbreekt)",
-            "search.ingest": "capability_unavailable",
-            "search.semantic": "capability_unavailable",
-            "search.qa_citations": "beschikbaar (passages met bron; een antwoord alleen met een lokale taalmodel-app, "
-            "standaard uit)",
-            "voice": "getypte sessies beschikbaar; stt, tts en intentrouter: capability_unavailable",
-            "ai.external": "capability_unavailable (indexdata verlaat de NAS niet)",
-        },
+        "functions": _functions(request.app.state.settings),
         "limits": {
             "max_page_size": MAX_LIMIT,
             "outbound_timeout_s": {"connect": 5, "read": 15},
@@ -94,6 +86,23 @@ def discover(request: Request, _p: Principal = Depends(require_connector_reader)
             "max_age_s": max_age_limits(request.app.state.settings),
         },
         "timestamp_utc": iso(utcnow()),
+    }
+
+
+def _functions(settings: Any) -> dict[str, str]:
+    llm = bool(settings.local_llm_url)
+    tts_on = bool((settings.tts_address or "").strip())
+    return {
+        "search.fulltext": "beschikbaar (ACL vóór ranking)",
+        "search.ingest": "beschikbaar (scan en ingest van bronnen met toestemming; zie de check indexering in health)",
+        "search.semantic": "capability_unavailable (besluit BG-06: embeddings staan uit; mode=semantic en hybrid geven 501)",
+        "search.qa_citations": "beschikbaar (passages met bron; antwoord via de lokale taalmodel-app)"
+        if llm
+        else "beschikbaar zonder antwoord (passages met bron); het antwoord staat uit: geen taalmodel-app ingesteld",
+        "voice": "getypte sessies en intentrouter beschikbaar; tts: "
+        + ("beschikbaar" if tts_on else "uit (geen tts-app ingesteld)")
+        + "; stt: capability_unavailable (besluit BG-06)",
+        "ai.external": "capability_unavailable (indexdata verlaat de NAS niet)",
     }
 
 

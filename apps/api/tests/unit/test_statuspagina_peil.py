@@ -261,12 +261,12 @@ def test_dienstblok_tonen_volgen_peil_1_1_1() -> None:
     rijen = {r["naam"]: r for r in data["dienst_blok"]}
     assert rijen["Bronnen"]["toon"] == "gate"
     assert (rijen["Gekoppelde shares"]["toon"], rijen["Gekoppelde shares"]["label"]) == ("gate", "Niet ingesteld")
-    for naam in ("Indexeren en semantisch zoeken", "Spraak en persoonlijke AI"):
+    for naam in ("Semantisch zoeken", "Spraak herkennen"):
         assert (rijen[naam]["toon"], rijen[naam]["reden_code"]) == ("nog-niet", "capability_unavailable")
     # niet ingesteld en nog niet beschikbaar tellen niet mee, maar staan wel in de telling
     assert data["totaal_label"] == "Alles gezond"
     assert data["totaal_toelichting"] == (
-        "Gereed en gekoppeld met de Hub. 2 functies zijn nog niet beschikbaar en 1 instelling staat nog open."
+        "Gereed en gekoppeld met de Hub. 2 functies zijn nog niet beschikbaar en 4 instellingen staan nog open."
     )
 
 

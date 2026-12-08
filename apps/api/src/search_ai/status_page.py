@@ -487,6 +487,9 @@ HEALTH_ROWS = {
         "Een ingetrokken bron is nog niet volledig opgeschoond; zie de app-log.",
     ),
     "worker": (WORKER, "De worker meldt dat een stap mislukte; zie de app-log."),
+    "indexering": ("Indexeren (laatste run)", "De laatste indexrun is mislukt of niet beschikbaar; zie de app-log."),
+    "taalmodel": ("Lokale taalmodel-app", "De ingestelde taalmodel-app antwoordt niet (engine_unavailable)."),
+    "spraak_tts": ("Lokale tts-app", "De ingestelde tts-app antwoordt niet (engine_unavailable)."),
 }
 HEALTH_TOON = {"degraded": "beperkt", "down": "storing"}
 
@@ -495,6 +498,19 @@ def _health_rows(health: list[dict[str, Any]] | None, linked: bool) -> list[dict
     rows = []
     for c in health or []:
         name, status, code = str(c.get("name")), str(c.get("status")), c.get("reason_code")
+        if name == "indexering" and status == "unknown":
+            # laatste run te oud (§6.2): "laatst bekend", telt als Onbekend, nooit groen (V-051)
+            tijd, _ = fmt_time(c.get("observed_at"))
+            row = _row(
+                "Indexeren (laatste run)",
+                "verouderd",
+                "Verouderd",
+                f"Laatste indexrun {_short(tijd)}; daarna niets meer gemeten.",
+                "meting_verouderd",
+            )
+            row["tijd_bron"] = str(c.get("observed_at") or "")
+            rows.append(row)
+            continue
         if name == "worker" and status == "unknown":
             # §6.2: een verouderde meting is "laatst bekend" (Peil-toon verouderd, telt als Onbekend), nooit actueel
             if code == "meting_verouderd":
@@ -534,6 +550,41 @@ def _shares(n: int) -> str:
     return f"{n} geldige share" if n == 1 else f"{n} geldige shares"
 
 
+BESLUIT = "BG-06"
+TYPEN = "Typen in de Hub blijft altijd mogelijk"
+_SERVICE_TOON = {"healthy": "gezond", "degraded": "beperkt", "down": "storing", "unknown": "verouderd"}
+
+
+def _indexeren_row(checks: dict[str, dict[str, Any]]) -> dict[str, str]:
+    """Rij "Indexeren": in gebruik (verse run), nog geen run (gate "Niet ingesteld") of de stand van de laatste run."""
+    c = checks.get("indexering")
+    naam = "Indexeren"
+    if c is None:
+        return _row(naam, "gate", "Niet ingesteld", "Nog geen bron geïndexeerd: voeg een bron toe en geef toestemming.")
+    toon = _SERVICE_TOON.get(str(c.get("status")), "onbekend")
+    tijd, _ = fmt_time(c.get("observed_at"))
+    if toon == "gezond":
+        return _row(naam, toon, LABEL[toon], f"In gebruik; laatste indexrun {_short(tijd)}.")
+    reden = f"Laatste indexrun {_short(tijd)}; zie de controles hierboven."
+    return _row(naam, toon, "Verouderd" if toon == "verouderd" else LABEL[toon], reden, c.get("reason_code"))
+
+
+def _engine_row(naam: str, check: dict[str, Any] | None, aan: str, uit: str) -> dict[str, str]:
+    """Rij voor een functie met een optionele model-app: ingesteld en bereikbaar (Gezond), ingesteld maar onbereikbaar
+    (Beperkt) of uit omdat er geen model-app is (gate "Niet ingesteld", telt niet mee)."""
+    if check is None:
+        return _row(naam, "gate", "Niet ingesteld", uit)
+    if check.get("status") == "healthy":
+        return _row(naam, "gezond", "Gezond", aan)
+    return _row(
+        naam,
+        "beperkt",
+        "Beperkt",
+        "De model-app is ingesteld maar antwoordt niet; zie de controles.",
+        "engine_unavailable",
+    )
+
+
 def _service_rows(inp: PageInput) -> list[dict[str, str]]:
     # Namen in gewone taal, zonder interne taak-ID's zoals B07/B15 (ontwerpreview, docs/ontwerp/PEIL_REVIEW.md).
     # "Gekoppelde shares" (de leeswortels van ADR-0004): gezond/beperkt is een verse meting (telt mee); geen share is
@@ -545,6 +596,7 @@ def _service_rows(inp: PageInput) -> list[dict[str, str]]:
         roots = _row("Gekoppelde shares", "beperkt", "Beperkt", reden, "ongeldige_leeswortel")
     else:
         roots = _row("Gekoppelde shares", "gate", "Niet ingesteld", f"Nog geen share gekoppeld. {SHARE_HINT}")
+    checks = {str(c.get("name")): c for c in inp.health or []}
     return [
         _row(
             "Bronnen",
@@ -554,19 +606,31 @@ def _service_rows(inp: PageInput) -> list[dict[str, str]]:
             "verlaat de NAS niet.",
         ),
         roots,
+        _indexeren_row(checks),
         _row(
-            "Indexeren en semantisch zoeken",
+            "Semantisch zoeken",
             "nog-niet",
             "Nog niet beschikbaar",
-            "Volgt in fase P5. Er wordt nu niets geïndexeerd.",
+            f"Besluit {BESLUIT}: embeddings staan uit. Zoeken op woorden werkt; zoeken op betekenis volgt na dat besluit.",
             "capability_unavailable",
         ),
-        _row(
+        _engine_row(
+            "Vraag-en-antwoord met bronnen",
+            checks.get("taalmodel"),
+            "Passages met bron zijn er altijd; het antwoord komt van de lokale taalmodel-app.",
+            "Geen taalmodel-app ingesteld: je krijgt passages met bron, geen uitgeschreven antwoord.",
+        ),
+        _engine_row(
             "Spraak en persoonlijke AI",
+            checks.get("spraak_tts"),
+            f"Getypte sessies, intenties en uitspraak (tts) zijn in gebruik. {TYPEN}.",
+            f"Getypte sessies en intenties werken; voor uitspraak is geen tts-app ingesteld. Er wordt niets opgenomen. {TYPEN}.",
+        ),
+        _row(
+            "Spraak herkennen",
             "nog-niet",
             "Nog niet beschikbaar",
-            "Volgt in fase P5. Spraak en een lokaal taalmodel zijn optioneel en staan standaard uit; er wordt niets "
-            "opgenomen. Typen in de Hub blijft altijd mogelijk.",
+            f"Besluit {BESLUIT}: spraak-naar-tekst staat uit. Er wordt niets opgenomen. {TYPEN}.",
             "capability_unavailable",
         ),
     ]

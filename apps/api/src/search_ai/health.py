@@ -5,9 +5,11 @@ het verschil ("Gereed", §3.7)."""
 
 from __future__ import annotations
 
+import socket
 from datetime import datetime, timedelta
 from typing import Any
 
+import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
@@ -15,12 +17,15 @@ from sqlalchemy.orm import Session
 
 from . import APP_ID, __version__
 from .enrollment import pins_ok
+from .hubclient import HubUrlError
 from .hublink import is_unreadable, public_view
 from .models import OutboxEvent, ServiceState
-from .search.models import IndexSource
+from .search.models import IndexRun, IndexSource
 from .search.paths import validate_read_roots
+from .search.qa import validate_local_llm_url
 from .security.secrets import secrets_present
 from .timeutil import iso, utcnow
+from .voice import tts
 
 router = APIRouter(tags=["gezondheid"])
 
@@ -67,6 +72,9 @@ def readyz(request: Request) -> JSONResponse:
 SEVERITY = {"healthy": 0, "unknown": 1, "degraded": 2, "down": 3}
 DEFAULT_MAX_AGE_S = 900  # §6.2: standaard max_age
 WORKER_HEARTBEAT_KEY = "worker_heartbeat"
+# shortcut: vaste grens; een index zonder nieuwe run is pas na 2 dagen "verouderd", upgraden zodra er een schema is
+INDEX_MAX_AGE_S = 172_800
+ENGINE_PROBE_TIMEOUT_S = 1.5
 OUTBOX_STALL = timedelta(hours=1)  # een wachtrij die zo lang niet afneemt → degraded (§6 regel 3)
 
 
@@ -81,6 +89,7 @@ def max_age_limits(settings: Any) -> dict[str, int]:
         "health": DEFAULT_MAX_AGE_S,
         "worker": worker_max_age_s(settings),
         "jobs": DEFAULT_MAX_AGE_S,
+        "indexering": INDEX_MAX_AGE_S,
         "search.source": DEFAULT_MAX_AGE_S,
         "search.index_run": DEFAULT_MAX_AGE_S,
         "search.privacy_summary": DEFAULT_MAX_AGE_S,
@@ -132,11 +141,72 @@ def worker_check(session: Session, settings: Any) -> dict[str, Any]:
     return _check("worker", "healthy", detail, None, observed_at=iso(beat))
 
 
+def indexing_check(session: Session) -> dict[str, Any] | None:
+    """``indexering``: de laatste afgeronde scan/ingest/reindex-run. Mislukt → ``degraded``; ouder dan ``max_age`` →
+    ``unknown`` + ``meting_verouderd`` (V-051: nooit ``healthy`` op een oude of mislukte run). Nog nooit een run: geen
+    check (een open instelling, geen meting)."""
+    run = session.scalars(
+        select(IndexRun)
+        .where(IndexRun.kind != "purge", IndexRun.status.in_(("succeeded", "failed", "capability_unavailable")))
+        .order_by(func.coalesce(IndexRun.finished_at, IndexRun.created_at).desc())
+        .limit(1)
+    ).first()
+    if run is None:
+        return None
+    seen = run.finished_at or run.created_at
+    age = (utcnow() - seen).total_seconds()
+    detail = {
+        "laatste_run": iso(seen),
+        "soort": run.kind,
+        "status": run.status,
+        "max_age_s": INDEX_MAX_AGE_S,
+        "leeftijd_s": int(max(0.0, age)),
+    }
+    if run.status != "succeeded":
+        reason = "laatste_run_mislukt" if run.status == "failed" else "laatste_run_niet_beschikbaar"
+        return _check("indexering", "degraded", detail, reason, iso(seen))
+    if age > INDEX_MAX_AGE_S:
+        return _check("indexering", "unknown", detail, "meting_verouderd", iso(seen))
+    return _check("indexering", "healthy", detail, None, iso(seen))
+
+
+def _reachable(target: tuple[str, int] | None) -> bool:
+    if target is None:
+        return False
+    try:
+        socket.create_connection(target, ENGINE_PROBE_TIMEOUT_S).close()
+    except OSError:
+        return False
+    return True
+
+
+def _llm_target(settings: Any) -> tuple[str, int] | None:
+    try:
+        url = httpx.URL(validate_local_llm_url(settings.local_llm_url, settings.allow_loopback_hub))
+    except (HubUrlError, ValueError):
+        return None
+    return url.host, url.port or (443 if url.scheme == "https" else 80)
+
+
+def engine_checks(settings: Any) -> list[dict[str, Any]]:
+    """Alleen voor een **ingestelde** model-app (taalmodel, tts); een app die uit staat is geen check (ADR-0016). Een
+    ingestelde maar onbereikbare app is ``degraded`` met ``engine_unavailable``."""
+    out = []
+    for name, configured, target in (
+        ("taalmodel", bool(settings.local_llm_url), lambda: _llm_target(settings)),
+        ("spraak_tts", bool((settings.tts_address or "").strip()), lambda: tts.parse_address(settings.tts_address)),
+    ):
+        if configured:
+            ok = _reachable(target())
+            out.append(_check(name, "healthy" if ok else "degraded", None, None if ok else "engine_unavailable"))
+    return out
+
+
 def connector_health(request: Request, session: Session) -> dict[str, Any]:
     """``GET /connector/v1/health`` (§6, 1.3): ``status`` is de **slechtste** van alle checks; vaste namen
     ``database``, ``worker``, ``jobs``, ``hub_link`` (+ eigen namen); elke check met ``observed_at``.
 
-    Functies die in deze versie niet gebouwd zijn (ingest, semantisch zoeken, spraak) zijn geen gezondheidscheck: ze
+    Functies die niet gebouwd zijn (semantisch zoeken, spraak herkennen) en model-apps die uit staan zijn geen gezondheidscheck: ze
     staan als ``capability_unavailable`` in ``discover`` (een fase, zoals "Nog niet beschikbaar" op de statuspagina)."""
     state = request.app.state
     now = iso(utcnow())
@@ -246,6 +316,10 @@ def connector_health(request: Request, session: Session) -> dict[str, Any]:
             "purge_open" if failed_purges else None,
         )
     )
+    index = indexing_check(session)
+    if index:
+        checks.append(index)
+    checks += engine_checks(state.settings)
     bad = worst(checks)
     return {
         "status": bad["status"] if bad else "healthy",
