@@ -107,6 +107,10 @@ class Settings:
     local_llm_url: str | None = None
     local_llm_model: str = ""
     local_llm_timeout_s: float = 60.0
+    # B15-004: optionele LOKALE tts-app (Piper, Wyoming over TCP), ``host:poort``. Leeg (standaard) = uit.
+    # Alleen loopback, RFC 1918 of ULA (voice.tts.parse_address); nooit een voorbeeldadres als standaard.
+    tts_address: str | None = None
+    tts_voice: str | None = None
 
     @property
     def secrets_dir(self) -> Path:
@@ -142,6 +146,8 @@ class Settings:
             search_statement_timeout_ms=_int(p + "SEARCH_STATEMENT_TIMEOUT_MS", 5000),
             local_llm_url=_normalize_url(_opt(p + "LOCAL_LLM_URL")),
             local_llm_model=_opt(p + "LOCAL_LLM_MODEL") or "",
+            tts_address=_opt(p + "TTS_ADDRESS"),
+            tts_voice=_opt(p + "TTS_VOICE"),
             # nooit trager dan het contract toestaat: rotatieverzoek binnen 5 min, sleutelrotaties ≤ elke 15 min
             hub_self_check_s=float(min(240, max(1, _int(p + "HUB_SELF_CHECK_S", 240)))),
             key_rotation_poll_s=float(min(900, max(30, _int(p + "KEY_ROTATION_POLL_S", 600)))),

@@ -12,7 +12,7 @@ from datetime import timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -25,8 +25,8 @@ from ..pagination import MAX_LIMIT, offset_page
 from ..redact import redact_document_text
 from ..security.auth import Principal, current_principal, require_user_context
 from ..timeutil import iso, utcnow
-from . import intents, service
-from .models import AudioConsent, ContextScope, Transcript, VoiceSession
+from . import intents, service, tts
+from .models import AudioConsent, ContextScope, Transcript, TtsJob, VoiceSession
 
 router = APIRouter(prefix=VOICE_PREFIX, tags=["spraak (B15)"])
 
@@ -128,12 +128,13 @@ def _audit(session: Session, p: Principal, tid: str, action: str, etype: str, ei
 
 
 @router.get("/status", summary="Welke spraakfuncties zijn beschikbaar? (getypte invoer: ja; stt/tts/llm: nee)")
-def status(_p: Principal = Depends(current_principal)) -> dict[str, Any]:
+def status(request: Request, _p: Principal = Depends(current_principal)) -> dict[str, Any]:
+    on = tts.configured(request.app.state.settings) is not None  # alleen "available" als de tts-app is ingesteld
     return {
-        "capabilities": CAPABILITIES,
+        "capabilities": {**CAPABILITIES, "tts": "available" if on else "capability_unavailable"},
         "optional_apps": {
             "stt": {"app": "stt (faster-whisper)", "status": "niet_geinstalleerd", "standaard": "uit"},
-            "tts": {"app": "tts (Piper)", "status": "niet_geinstalleerd", "standaard": "uit"},
+            "tts": {"app": "tts (Piper)", "status": "ingesteld" if on else "niet_geinstalleerd", "standaard": "uit"},
             "llm": {"app": "ollama", "status": "niet_geinstalleerd", "standaard": "uit"},
         },
         "privacy": {
@@ -328,6 +329,55 @@ def confirm_transcript(
         return 200, _transcript_view(t), {}
 
     return run_idempotent(request, session, p, key, {"id": str(session_id), "transcript": str(transcript_id)}, action)
+
+
+@router.post(
+    "/sessions/{session_id}/transcripts/{transcript_id}/speech",
+    summary="Uitspraak van een tekst uit een eigen sessie (audio/wav, alleen op verzoek, nooit bewaard)",
+    responses={200: {"content": {"audio/wav": {}}}},
+)
+def speak(
+    session_id: uuid.UUID,
+    transcript_id: uuid.UUID,
+    request: Request,
+    session: Session = Depends(get_session),
+    p: Principal = Depends(require_user_context),
+    _key: uuid.UUID = Depends(idempotency_key),
+    tid: str = Depends(trace_id),
+) -> Response:
+    """Bewust niet via ``run_idempotent``: dat zou het antwoord (audio) in ``idempotency_record`` bewaren."""
+    vs = service.owned_session(session, p, session_id)
+    service.require_active(session, vs)
+    t = session.scalars(
+        select(Transcript).where(Transcript.id == transcript_id, Transcript.session_id == vs.id)
+    ).first()
+    if t is None:
+        raise not_found("Transcript")
+    settings = request.app.state.settings
+    if tts.configured(settings) is None:
+        raise capability_unavailable("voice.tts", "Uitspraak is niet beschikbaar; de tekst blijft gewoon staan.")
+    job = TtsJob(
+        session_id=vs.id, transcript_id=t.id, provider="piper", voice=settings.tts_voice, char_count=len(t.text)
+    )
+    session.add(job)
+    session.commit()  # status staat vast vóór de netwerkaanroep en blijft ook bij een storing
+    try:
+        wav = tts.synthesize(settings, t.text)
+    except tts.TtsError as exc:
+        job.status, job.error_code, job.finished_at = "failed", exc.code, utcnow()
+        _audit(session, p, tid, "voice.tts.failed", "tts_job", job.id, "Uitspraak mislukt.")
+        session.commit()
+        raise ApiError(
+            503,
+            "engine_unavailable",
+            "De uitspraak is nu niet beschikbaar; de tekst blijft staan. Probeer het later opnieuw.",
+            {"capability": "voice.tts"},
+            {"Retry-After": "30"},
+        ) from exc
+    job.status, job.finished_at = "done", utcnow()
+    _audit(session, p, tid, "voice.tts.done", "tts_job", job.id, "Uitspraak geleverd.")
+    session.commit()
+    return Response(wav, media_type="audio/wav", headers={"Cache-Control": "no-store"})
 
 
 @router.delete("/sessions/{session_id}/transcripts", summary="Transcripten van een sessie wissen (sessie blijft)")

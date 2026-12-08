@@ -91,13 +91,13 @@
  },
  {
   "id": "B15-004",
-  "status": "Niet gestart",
-  "validatie": "NIET GEVALIDEERD (hardware)",
-  "bewijs": "",
-  "blokkade": "TTS-app (Piper) optioneel en standaard uit; logica P5.",
-  "opmerking": "tts_job bewaart alleen status, geen audio. Niet gestart: er is niets gebouwd of getest; validatie noemt alleen wat de acceptatie nodig heeft (lijstwaarde, contract §11/A4).",
+  "status": "Bezig",
+  "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (hardware)",
+  "bewijs": "apps/api/tests/integration/test_b15_tts.py::test_zonder_tts_501_en_tekst_blijft; apps/api/tests/integration/test_b15_tts.py::test_simulator_levert_wav; apps/api/tests/integration/test_b15_tts.py::test_storing_503_en_job_failed; apps/api/tests/integration/test_b15_tts.py::test_andere_gebruiker_en_beheerder_404; apps/api/tests/integration/test_b15_tts.py::test_verboden_adressen_geweigerd; apps/api/tests/integration/test_b15_tts.py::test_dns_naar_verboden_adres_geweigerd",
+  "blokkade": "",
+  "opmerking": "Uitspraak getest met een simulator. NIET GEVALIDEERD: echte tts-app, Nederlandse stem, afspelen en dempen op een echt apparaat (zie ook S-P5-59).",
   "repo": "zoeken-en-persoonlijke-ai",
-  "bijgewerkt": "2026-11-09"
+  "bijgewerkt": "2026-12-08"
  },
  {
   "id": "B15-005",

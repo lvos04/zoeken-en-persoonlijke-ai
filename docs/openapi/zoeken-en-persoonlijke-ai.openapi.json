@@ -3177,6 +3177,75 @@
         ]
       }
     },
+    "/voice/v1/sessions/{session_id}/transcripts/{transcript_id}/speech": {
+      "post": {
+        "description": "Bewust niet via ``run_idempotent``: dat zou het antwoord (audio) in ``idempotency_record`` bewaren.",
+        "operationId": "speak_voice_v1_sessions__session_id__transcripts__transcript_id__speech_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "transcript_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Transcript Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "audio/wav": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Uitspraak van een tekst uit een eigen sessie (audio/wav, alleen op verzoek, nooit bewaard)",
+        "tags": [
+          "spraak (B15)"
+        ]
+      }
+    },
     "/voice/v1/sessions/{session_id}/turns": {
       "post": {
         "operationId": "typed_turn_voice_v1_sessions__session_id__turns_post",
