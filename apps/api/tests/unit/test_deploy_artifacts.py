@@ -62,7 +62,19 @@ def test_manifest_is_custom_app_without_compose() -> None:
     assert "compose" not in m and "custom_compose_config" not in MANIFEST.read_text()
     assert m["image"]["tag"] != "latest" and m["network"]["ports"][0]["container_port"] == 30450
     assert m["privileges"]["privileged"] is False and m["network"]["host_network"] is False
-    assert m["custom_app"]["env"] == []
+    # P5: alleen de optionele, standaard lege model-app-instellingen; nooit HUB_* of geheimen
+    assert {e["name"] for e in m["custom_app"]["env"]} == {
+        "SEARCH_AI_LOCAL_LLM_URL",
+        "SEARCH_AI_LOCAL_LLM_MODEL",
+        "SEARCH_AI_TTS_ADDRESS",
+        "SEARCH_AI_TTS_VOICE",
+    }
+    assert all("value" not in e and not e["value_from"]["param"].startswith("hub_") for e in m["custom_app"]["env"])
+    assert all(
+        p.get("default") is None and p["required"] is False
+        for p in m["parameters"]
+        if p["name"] in {"local_llm_url", "local_llm_model", "tts_address", "tts_voice"}
+    )
 
 
 def test_manifest_follows_contract_1_3_section_9() -> None:
@@ -80,7 +92,19 @@ def test_manifest_follows_contract_1_3_section_9() -> None:
     assert m["app_id"] == "zoeken-en-persoonlijke-ai"
     # §3.2/§9: HUB_URL, HUB_ENROLLMENT_TOKEN en HUB_KEY_FINGERPRINT zijn gereserveerd, nooit een manifestparameter
     assert not [p for p in m["parameters"] if str(p["name"]).upper().startswith("HUB_")]
-    assert m["custom_app"]["env"] == []
+    # P5: alleen de optionele, standaard lege model-app-instellingen; nooit HUB_* of geheimen
+    assert {e["name"] for e in m["custom_app"]["env"]} == {
+        "SEARCH_AI_LOCAL_LLM_URL",
+        "SEARCH_AI_LOCAL_LLM_MODEL",
+        "SEARCH_AI_TTS_ADDRESS",
+        "SEARCH_AI_TTS_VOICE",
+    }
+    assert all("value" not in e and not e["value_from"]["param"].startswith("hub_") for e in m["custom_app"]["env"])
+    assert all(
+        p.get("default") is None and p["required"] is False
+        for p in m["parameters"]
+        if p["name"] in {"local_llm_url", "local_llm_model", "tts_address", "tts_voice"}
+    )
     # §9 (A32): monitorplan op /readyz (zonder auth; de koppeling telt daar niet mee, §5)
     assert m["healthcheck"]["monitor"] == {"pad": "/readyz", "verwachte_status": 200, "timeout_s": 10, "interval_s": 60}
     assert m["provenance"]["license"] == "GPL-3.0" and (REPO_ROOT / "LICENSE").read_text().find("GNU GENERAL") >= 0
@@ -107,7 +131,7 @@ def test_manifest_strict_geldig_met_de_validator_van_appstore_en_fork() -> None:
     text = MANIFEST.read_text()
     digest = yaml.safe_load(text)["image"]["digest"]
     negatief = {
-        "reserved_env": text.replace("  env: []\n", "  env:\n    - {name: HUB_URL, value: x}\n"),
+        "reserved_env": text.replace("  env:\n", "  env:\n    - {name: HUB_URL, value: x}\n"),
         # zonder digest en zonder geaccepteerde bevinding faalt --strict (niet geaccepteerde digest_pending_release)
         "digest_pending_release": text.replace(f'  digest: "{digest}"\n', "  digest: null\n"),
     }

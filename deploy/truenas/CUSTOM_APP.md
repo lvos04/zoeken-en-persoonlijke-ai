@@ -142,6 +142,24 @@ bewaart ze versleuteld in `/appdata` (`vault.key` in `/appdata/secrets`).
 Spraak (STT/TTS) en een lokaal taalmodel zijn **aparte, optionele apps die standaard uit staan**; deze app neemt
 nooit audio op.
 
+### Optionele model-apps (standaard leeg = uit)
+
+Vul deze velden in het formulier (**Environment Variables**) alleen in als je zelf een lokale taalmodel- of
+spraak-app op je eigen netwerk hebt. Zonder deze velden toont de zoekfunctie alleen passages met bron en is er geen
+spraakuitvoer. Er zit geen model, geen spraakbibliotheek en geen GPU-ondersteuning in deze app; de app heeft geen extra
+poort en geen GPU nodig. Een adres buiten je eigen netwerk (loopback of privé-adres) wordt geweigerd.
+
+| Variabele | Uitleg |
+|---|---|
+| `SEARCH_AI_LOCAL_LLM_URL` | adres van je lokale taalmodel-app, bijvoorbeeld `http://<adres-van-de-model-app>:<poort>`. Leeg = geen antwoordfunctie |
+| `SEARCH_AI_LOCAL_LLM_MODEL` | naam van het model in die app. Leeg = standaardmodel van die app |
+| `SEARCH_AI_TTS_ADDRESS` | adres van je lokale spraak-app als `adres:poort`. Leeg = geen voorlezen |
+| `SEARCH_AI_TTS_VOICE` | gewenste stem in die spraak-app. Leeg = standaardstem |
+
+Bronnen die je doorzoekbaar maakt blijven **alleen-lezen** shares onder `/bronnen/<naam>` (zie stap 2); daar komen geen
+nieuwe velden bij. De zoekfunctie draait onder een aparte, beperkte databaserol zonder wachtwoord in het formulier;
+je hoeft daar niets voor in te vullen.
+
 ## Bewaking (monitorplan)
 
 Het manifest geeft een monitorplan (platformcontract 1.3 §9): **HTTP** op `/readyz` van deze app (de poort uit stap 2),

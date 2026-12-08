@@ -34,7 +34,12 @@ custom_app:
     - name: appdata
       type: host_path
       host_path: {param: appdata_path}
-  env: []
+  # Optionele, lokale model-apps (B07-005, B15-004): standaard leeg = uit. Geen HUB_* en geen geheimen.
+  env:
+    - {name: SEARCH_AI_LOCAL_LLM_URL, value_from: {param: local_llm_url}}
+    - {name: SEARCH_AI_LOCAL_LLM_MODEL, value_from: {param: local_llm_model}}
+    - {name: SEARCH_AI_TTS_ADDRESS, value_from: {param: tts_address}}
+    - {name: SEARCH_AI_TTS_VOICE, value_from: {param: tts_voice}}
   resources:
     cpus: 1
     memory_mib: 768
@@ -79,6 +84,26 @@ parameters:
     decision: D16
     required: false
     description_nl: Maximaal toegestane hersteltijd (RTO), vastgelegd in de wizard (D16).
+  - name: local_llm_url
+    type: url
+    source: wizard
+    required: false
+    description_nl: Adres van een optionele lokale taalmodel-app op je eigen netwerk. Leeg (standaard) = uit; extern adres wordt geweigerd.
+  - name: local_llm_model
+    type: string
+    source: wizard
+    required: false
+    description_nl: Naam van het model in die taalmodel-app. Leeg (standaard) = uit.
+  - name: tts_address
+    type: string
+    source: wizard
+    required: false
+    description_nl: Adres (host:poort) van een optionele lokale spraak-app (TTS) op je eigen netwerk. Leeg (standaard) = uit.
+  - name: tts_voice
+    type: string
+    source: wizard
+    required: false
+    description_nl: Stem in die spraak-app. Leeg (standaard) = de standaardstem van de app.
 storage:
   - name: appdata
     mount: /appdata
