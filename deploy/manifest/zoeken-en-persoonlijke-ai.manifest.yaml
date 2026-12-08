@@ -85,23 +85,27 @@ parameters:
     required: false
     description_nl: Maximaal toegestane hersteltijd (RTO), vastgelegd in de wizard (D16).
   - name: local_llm_url
-    type: url
-    source: wizard
+    type: string
+    source: default
+    default: ""
     required: false
     description_nl: Adres van een optionele lokale taalmodel-app op je eigen netwerk. Leeg (standaard) = uit; extern adres wordt geweigerd.
   - name: local_llm_model
     type: string
-    source: wizard
+    source: default
+    default: ""
     required: false
-    description_nl: Naam van het model in die taalmodel-app. Leeg (standaard) = uit.
+    description_nl: Naam van het model in die taalmodel-app. Vul in als je een taalmodel-adres invult; leeg werkt alleen als de model-app een standaardmodel heeft.
   - name: tts_address
     type: string
-    source: wizard
+    source: default
+    default: ""
     required: false
     description_nl: Adres (host:poort) van een optionele lokale spraak-app (TTS) op je eigen netwerk. Leeg (standaard) = uit.
   - name: tts_voice
     type: string
-    source: wizard
+    source: default
+    default: ""
     required: false
     description_nl: Stem in die spraak-app. Leeg (standaard) = de standaardstem van de app.
 storage:

@@ -147,12 +147,12 @@ nooit audio op.
 Vul deze velden in het formulier (**Environment Variables**) alleen in als je zelf een lokale taalmodel- of
 spraak-app op je eigen netwerk hebt. Zonder deze velden toont de zoekfunctie alleen passages met bron en is er geen
 spraakuitvoer. Er zit geen model, geen spraakbibliotheek en geen GPU-ondersteuning in deze app; de app heeft geen extra
-poort en geen GPU nodig. Een adres buiten je eigen netwerk (loopback of privé-adres) wordt geweigerd.
+poort en geen GPU nodig. Alleen een lokaal adres (loopback of privé-adres binnen je eigen netwerk) wordt geaccepteerd; elk extern of openbaar adres wordt geweigerd.
 
 | Variabele | Uitleg |
 |---|---|
 | `SEARCH_AI_LOCAL_LLM_URL` | adres van je lokale taalmodel-app, bijvoorbeeld `http://<adres-van-de-model-app>:<poort>`. Leeg = geen antwoordfunctie |
-| `SEARCH_AI_LOCAL_LLM_MODEL` | naam van het model in die app. Leeg = standaardmodel van die app |
+| `SEARCH_AI_LOCAL_LLM_MODEL` | naam van het model in die app. Vul in als je een taalmodel-adres invult; leeg werkt alleen als de model-app een standaardmodel heeft |
 | `SEARCH_AI_TTS_ADDRESS` | adres van je lokale spraak-app als `adres:poort`. Leeg = geen voorlezen |
 | `SEARCH_AI_TTS_VOICE` | gewenste stem in die spraak-app. Leeg = standaardstem |
 

@@ -71,7 +71,7 @@ def test_manifest_is_custom_app_without_compose() -> None:
     }
     assert all("value" not in e and not e["value_from"]["param"].startswith("hub_") for e in m["custom_app"]["env"])
     assert all(
-        p.get("default") is None and p["required"] is False
+        p.get("default") == "" and p["source"] == "default" and p["required"] is False
         for p in m["parameters"]
         if p["name"] in {"local_llm_url", "local_llm_model", "tts_address", "tts_voice"}
     )
@@ -101,7 +101,7 @@ def test_manifest_follows_contract_1_3_section_9() -> None:
     }
     assert all("value" not in e and not e["value_from"]["param"].startswith("hub_") for e in m["custom_app"]["env"])
     assert all(
-        p.get("default") is None and p["required"] is False
+        p.get("default") == "" and p["source"] == "default" and p["required"] is False
         for p in m["parameters"]
         if p["name"] in {"local_llm_url", "local_llm_model", "tts_address", "tts_voice"}
     )
@@ -149,6 +149,33 @@ def test_manifest_strict_geldig_met_de_validator_van_appstore_en_fork() -> None:
     assert "digest_not_pinned" in {f["code"] for f in json.loads(vert.stdout)["findings"]}
     goed = subprocess.run([tool, "translate", str(MANIFEST)], capture_output=True, text=True, check=False)
     assert "digest_not_pinned" not in {f["code"] for f in json.loads(goed.stdout)["findings"]}
+    # standaardinstallatie: alleen de verplichte waarden, de vier model-app-velden leeg (= uit) -> installeerbaar
+    params = Path(os.environ.get("TMPDIR", "/tmp")) / f"zpa-params-{os.getpid()}.json"
+    try:
+        params.write_text(
+            json.dumps({"host_port": 30450, "appdata_path": "/mnt/pool/appdata", "timezone": "Europe/Amsterdam"})
+        )
+        std = subprocess.run(
+            [
+                tool,
+                "translate",
+                str(MANIFEST),
+                "--params",
+                str(params),
+                "--truenas-version",
+                "25.10.1",
+                "--ix-app-version",
+                "1.4.8",
+                "--app-name",
+                "zoeken-en-persoonlijke-ai",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    finally:
+        params.unlink(missing_ok=True)
+    assert std.returncode == 0 and json.loads(std.stdout)["ready_for_install"] is True, std.stdout
 
 
 def test_custom_app_doc_is_form_only() -> None:
