@@ -74,7 +74,7 @@ def configured(settings: Settings) -> tuple[str, int] | None:
     return parse_address(settings.tts_address)
 
 
-def _connect(host: str, port: int, settings: Settings, resolver: Resolver) -> socket.socket:
+def _connect(host: str, port: int, settings: Settings, resolver: Resolver, deadline: float) -> socket.socket:
     try:
         infos = list(resolver(host, port, type=socket.SOCK_STREAM))
     except OSError as exc:
@@ -93,36 +93,48 @@ def _connect(host: str, port: int, settings: Settings, resolver: Resolver) -> so
     if not addrs:
         raise TtsError("naam_niet_gevonden")
     for addr in addrs:
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise TtsError("time_out")
         try:
-            return socket.create_connection((addr, port), timeout=settings.http_connect_timeout_s)
+            return socket.create_connection((addr, port), timeout=min(settings.http_connect_timeout_s, left))
         except OSError:
             continue
     raise TtsError("verbinden_mislukt")
 
 
 class _Reader:
-    def __init__(self, sock: socket.socket, read_timeout: float, deadline: float) -> None:
-        self.f = sock.makefile("rb")
-        self.sock, self.read_timeout, self.deadline = sock, read_timeout, deadline
+    """Eigen leesbuffer: vóór ELKE ``recv()`` wordt de resterende tijd tot ``deadline`` gecontroleerd (slowloris)."""
 
-    def _arm(self) -> None:
+    def __init__(self, sock: socket.socket, read_timeout: float, deadline: float) -> None:
+        self.sock, self.read_timeout, self.deadline = sock, read_timeout, deadline
+        self.buf = bytearray()
+
+    def _fill(self) -> bool:
         left = self.deadline - time.monotonic()
         if left <= 0:
             raise TtsError("time_out")
         self.sock.settimeout(min(self.read_timeout, left))
+        chunk = self.sock.recv(65536)
+        self.buf += chunk
+        return bool(chunk)
 
     def line(self) -> bytes:
-        self._arm()
-        data = self.f.readline(MAX_LINE + 1)
-        if not data.endswith(b"\n") or len(data) > MAX_LINE:
-            raise TtsError("ongeldig_antwoord")
-        return data
+        while True:
+            i = self.buf.find(b"\n", 0, MAX_LINE + 1)
+            if i >= 0:
+                data = bytes(self.buf[: i + 1])
+                del self.buf[: i + 1]
+                return data
+            if len(self.buf) > MAX_LINE or not self._fill():
+                raise TtsError("ongeldig_antwoord")
 
     def block(self, n: int) -> bytes:
-        self._arm()
-        data = self.f.read(n)
-        if len(data) != n:
-            raise TtsError("ongeldig_antwoord")
+        while len(self.buf) < n:
+            if not self._fill():
+                raise TtsError("ongeldig_antwoord")
+        data = bytes(self.buf[:n])
+        del self.buf[:n]
         return data
 
 
@@ -164,7 +176,7 @@ def synthesize(settings: Settings, text: str, resolver: Resolver = socket.getadd
     if addr is None:
         raise TtsError("niet_ingesteld")
     deadline = time.monotonic() + MAX_TOTAL_S
-    sock = _connect(*addr, settings, resolver)
+    sock = _connect(*addr, settings, resolver, deadline)
     try:
         data: dict[str, Any] = {"text": text}
         if settings.tts_voice:

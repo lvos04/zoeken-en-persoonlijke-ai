@@ -93,9 +93,9 @@
   "id": "B15-004",
   "status": "Bezig",
   "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (hardware)",
-  "bewijs": "apps/api/tests/integration/test_b15_tts.py::test_zonder_tts_501_en_tekst_blijft; apps/api/tests/integration/test_b15_tts.py::test_simulator_levert_wav; apps/api/tests/integration/test_b15_tts.py::test_storing_503_en_job_failed; apps/api/tests/integration/test_b15_tts.py::test_andere_gebruiker_en_beheerder_404; apps/api/tests/integration/test_b15_tts.py::test_verboden_adressen_geweigerd; apps/api/tests/integration/test_b15_tts.py::test_dns_naar_verboden_adres_geweigerd",
-  "blokkade": "",
-  "opmerking": "Uitspraak getest met een simulator. NIET GEVALIDEERD: echte tts-app, Nederlandse stem, afspelen en dempen op een echt apparaat (zie ook S-P5-59).",
+  "bewijs": "apps/api/tests/integration/test_b15_tts.py::test_zonder_tts_501_en_tekst_blijft; apps/api/tests/integration/test_b15_tts.py::test_simulator_levert_wav; apps/api/tests/integration/test_b15_tts.py::test_storing_503_en_job_failed; apps/api/tests/integration/test_b15_tts.py::test_andere_gebruiker_en_beheerder_404; apps/api/tests/integration/test_b15_tts.py::test_verboden_adressen_geweigerd; apps/api/tests/integration/test_b15_tts.py::test_dns_naar_verboden_adres_geweigerd; apps/api/tests/integration/test_b15_tts.py::test_druppelende_server_valt_binnen_totaalplafond; apps/api/tests/integration/test_b15_tts.py::test_beeindigde_sessie_410_eigenaar_404_ander; apps/api/tests/integration/test_b15_tts.py::test_onverwachte_fout_zet_job_op_failed",
+  "blokkade": "NIET GEVALIDEERD (hardware): echte tts-app, Nederlandse stem, afspelen en dempen op een echt apparaat (zie ook S-P5-59). NIET GEVALIDEERD (echte NAS): geen enkele proef tegen een echte NAS.",
+  "opmerking": "Uitspraak getest met een simulator; totaalplafond per leesactie afgedwongen.",
   "repo": "zoeken-en-persoonlijke-ai",
   "bijgewerkt": "2026-12-08"
  },

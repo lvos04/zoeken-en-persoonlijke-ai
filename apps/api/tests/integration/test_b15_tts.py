@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import time
 import uuid
 import wave
 from collections.abc import Callable, Iterator
@@ -98,6 +99,43 @@ def test_storing_503_en_job_failed(make: Any, auth: Auth, sim: Any, mode: str) -
     assert r.status_code == 503 and r.json()["code"] == "engine_unavailable" and "Retry-After" in r.headers
     with db(c) as ses:
         assert [j.status for j in ses.scalars(select(TtsJob))] == ["failed"]
+
+
+def test_druppelende_server_valt_binnen_totaalplafond(
+    make: Any, auth: Auth, sim: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tts, "MAX_TOTAL_S", 1.0)
+    c, sid, tid = make(tts_address=sim("druppel").address, http_read_timeout_s=5.0)
+    t0 = time.monotonic()
+    r = speak(c, auth, sid, tid)
+    assert time.monotonic() - t0 < 3.0
+    assert r.status_code == 503 and r.json()["code"] == "engine_unavailable"
+    with db(c) as ses:
+        assert [j.status for j in ses.scalars(select(TtsJob))] == ["failed"]
+
+
+def test_beeindigde_sessie_410_eigenaar_404_ander(make: Any, auth: Auth, sim: Any) -> None:
+    c, sid, tid = make(tts_address=sim().address)
+    assert c.post(f"{V}/sessions/{sid}/end", headers=idem(auth("viewer", sub="user-a"))).status_code == 200
+    assert speak(c, auth, sid, tid).status_code == 410
+    assert speak(c, auth, sid, tid, sub="user-b").status_code == 404
+    with db(c) as ses:
+        assert ses.scalar(select(func.count()).select_from(TtsJob)) == 0
+
+
+def test_onverwachte_fout_zet_job_op_failed(make: Any, auth: Auth, sim: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    def boem(*a: Any, **k: Any) -> bytes:
+        raise RuntimeError("onverwacht")
+
+    monkeypatch.setattr(tts, "synthesize", boem)
+    c, sid, tid = make(tts_address=sim().address)
+    try:
+        r = speak(c, auth, sid, tid)
+        assert r.status_code == 500
+    except RuntimeError:
+        pass
+    with db(c) as ses:
+        assert [(j.status, j.error_code) for j in ses.scalars(select(TtsJob))] == [("failed", "intern")]
 
 
 def test_onbereikbaar_503(make: Any, auth: Auth, sim: Any) -> None:

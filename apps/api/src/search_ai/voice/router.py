@@ -374,6 +374,10 @@ def speak(
             {"capability": "voice.tts"},
             {"Retry-After": "30"},
         ) from exc
+    except Exception:
+        job.status, job.error_code, job.finished_at = "failed", "intern", utcnow()
+        session.commit()
+        raise
     job.status, job.finished_at = "done", utcnow()
     _audit(session, p, tid, "voice.tts.done", "tts_job", job.id, "Uitspraak geleverd.")
     session.commit()

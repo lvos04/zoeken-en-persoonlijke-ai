@@ -1,7 +1,7 @@
 """Simulator van de ``tts``-app (Wyoming over TCP). ALLEEN voor tests; luistert op 127.0.0.1.
 
 Standen: ``normaal`` (WAV-audio in drie chunks), ``storing`` (sluit direct), ``timeout`` (zwijgt),
-``corrupt`` (geen geldige JSON), ``te_groot`` (chunk boven de limiet), ``fout`` (Wyoming-``error``)."""
+``druppel`` (1 byte per 0,15 s), ``corrupt`` (geen geldige JSON), ``te_groot`` (chunk boven de limiet), ``fout`` (Wyoming-``error``)."""
 
 from __future__ import annotations
 
@@ -60,6 +60,12 @@ class TtsSim:
                 return
             if self.mode == "timeout":
                 time.sleep(3)
+                return
+            if self.mode == "druppel":
+                with contextlib.suppress(OSError):
+                    for b in self._ev("audio-start", fmt) * 100:
+                        conn.sendall(bytes([b]))
+                        time.sleep(0.15)
                 return
             if self.mode == "corrupt":
                 conn.sendall(b"dit is geen json\n")
