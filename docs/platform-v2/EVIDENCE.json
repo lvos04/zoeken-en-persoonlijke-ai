@@ -112,10 +112,10 @@
  {
   "id": "B15-006",
   "status": "Bezig",
-  "validatie": "Sim-getest",
-  "bewijs": "apps/api/tests/integration/test_b15_sessions.py::test_delete_session_clears_everything_and_no_audio_anywhere; apps/api/tests/integration/test_b15_sessions.py::test_end_session_drops_transcripts_unless_retention_and_consent; apps/api/tests/integration/test_b15_sessions.py::test_no_audio_file_in_appdata; apps/api/tests/integration/test_b15_sessions.py::test_other_user_gets_404_never_data; apps/api/tests/unit/test_models_and_vector.py::test_no_raw_audio_column_anywhere_in_b15",
-  "blokkade": "",
-  "opmerking": "Verwijderen van een sessie wist transcripten, intenties en tts_job-rijen (ON DELETE CASCADE, met test); geen binaire kolom in de spraaktabellen; na een spraakpoging staat er geen audio in /appdata; het auditspoor bevat geen tekst. De worker sluit verlopen sessies af en verwijdert oude sessies na de bewaartermijn. Toestemming is per apparaat en soort in te trekken. NIET GEVALIDEERD: niets op een echte NAS of in een back-up van de NAS.",
+  "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS)",
+  "bewijs": "apps/api/tests/integration/test_b15_sessions.py::test_delete_session_clears_everything_and_no_audio_anywhere; apps/api/tests/integration/test_b15_sessions.py::test_end_session_drops_transcripts_unless_retention_and_consent; apps/api/tests/integration/test_b15_sessions.py::test_no_audio_file_in_appdata; apps/api/tests/integration/test_b15_sessions.py::test_other_user_gets_404_never_data; apps/api/tests/unit/test_models_and_vector.py::test_no_raw_audio_column_anywhere_in_b15; apps/api/tests/integration/test_b15_sessions.py::test_transcript_text_gone_from_idempotency_after_delete_and_end; apps/api/tests/integration/test_b15_sessions.py::test_max_turns_gives_409",
+  "blokkade": "NIET GEVALIDEERD (echte NAS): niets op een echte NAS of in een back-up van de NAS.",
+  "opmerking": "Verwijderen van een sessie wist transcripten, intenties, tts_job-rijen (ON DELETE CASCADE) en de idempotency-antwoorden met transcripttekst (met test op de hele database); geen binaire kolom in de spraaktabellen; na een spraakpoging staat er geen audio in /appdata; het auditspoor bevat geen tekst. De worker sluit verlopen sessies af en verwijdert oude sessies na de bewaartermijn. Toestemming is per apparaat en soort in te trekken.",
   "repo": "zoeken-en-persoonlijke-ai",
   "bijgewerkt": "2026-12-08"
  },

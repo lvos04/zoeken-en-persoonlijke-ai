@@ -9,6 +9,7 @@ from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from ..errors import ApiError, not_found
+from ..models import IdempotencyRecord
 from ..search.retention import keep_days
 from ..security.auth import Principal
 from ..timeutil import utcnow
@@ -48,6 +49,17 @@ def require_active(session: Session, vs: VoiceSession) -> None:
         raise ApiError(410, "session_ended", "Deze sessie is verlopen of beëindigd; start een nieuwe sessie.")
 
 
+def purge_idempotency(session: Session, principal_sub: str, session_id: uuid.UUID) -> None:
+    """Idempotency-antwoorden van beurten en bevestigingen bevatten transcripttekst: mee wissen met de transcripten."""
+    base = f"/voice/v1/sessions/{session_id}"
+    session.execute(
+        delete(IdempotencyRecord).where(
+            IdempotencyRecord.principal == f"user:{principal_sub}",
+            or_(IdempotencyRecord.path == base, IdempotencyRecord.path.like(base + "/%")),
+        )
+    )
+
+
 def finish(session: Session, vs: VoiceSession, status: str, reason: str) -> None:
     """Sessie afsluiten. Transcripten verdwijnen direct (bewaartermijn 0, standaard) of krijgen een vervaldatum, maar
     alleen met toestemming ``transcript_retention`` voor dit apparaat."""
@@ -60,6 +72,7 @@ def finish(session: Session, vs: VoiceSession, status: str, reason: str) -> None
         )
     else:
         session.execute(delete(Transcript).where(Transcript.session_id == vs.id))
+        purge_idempotency(session, vs.principal_sub, vs.id)
 
 
 def has_consent_by_sub(session: Session, vs: VoiceSession) -> bool:
@@ -77,5 +90,8 @@ def housekeeping(session: Session) -> int:
         finish(session, vs, "expired", "verlopen")
         n += 1
     cutoff = now - timedelta(days=keep_days(session, "voice_session"))
+    old = select(VoiceSession).where(VoiceSession.status != "active", VoiceSession.ended_at <= cutoff)
+    for vs in session.scalars(old):
+        purge_idempotency(session, vs.principal_sub, vs.id)
     res = session.execute(delete(VoiceSession).where(VoiceSession.status != "active", VoiceSession.ended_at <= cutoff))
     return n + int(getattr(res, "rowcount", 0) or 0)

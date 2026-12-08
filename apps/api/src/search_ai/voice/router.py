@@ -8,12 +8,12 @@ toestemmingscontrole. Audio wordt nooit gelezen of opgeslagen; alleen tekst en s
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -62,7 +62,7 @@ class ConsentCreate(BaseModel):
     kind: Literal["microphone", "stt_processing", "transcript_retention", "download"]
     consent_text_version: Annotated[str, StringConstraints(min_length=1, max_length=40)]
     bevestiging: Literal[True]
-    expires_at: datetime | None = None
+    expires_at: AwareDatetime | None = None
 
 
 def _session_view(vs: VoiceSession) -> dict[str, Any]:
@@ -216,6 +216,7 @@ def delete_session(
 ) -> JSONResponse:
     def action() -> tuple[int, Any, dict[str, str]]:
         vs = service.owned_session(session, p, session_id, lock=True)
+        service.purge_idempotency(session, vs.principal_sub, vs.id)
         session.delete(vs)  # ON DELETE CASCADE ruimt de afhankelijke rijen op
         session.flush()
         _audit(session, p, tid, "voice.session.deleted", "voice_session", session_id, "Sessie verwijderd.")
@@ -332,6 +333,7 @@ def clear_transcripts(
     def action() -> tuple[int, Any, dict[str, str]]:
         vs = service.owned_session(session, p, session_id, lock=True)
         n = session.query(Transcript).filter(Transcript.session_id == vs.id).delete()
+        service.purge_idempotency(session, vs.principal_sub, vs.id)
         _audit(session, p, tid, "voice.transcripts.cleared", "voice_session", vs.id, "Transcripten gewist.")
         return 200, {"id": str(vs.id), "gewist": n}, {}
 

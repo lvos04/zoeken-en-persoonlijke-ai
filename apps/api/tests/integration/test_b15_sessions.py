@@ -311,3 +311,56 @@ def test_no_audio_file_in_appdata(paired_client: Any, auth: Auth) -> None:
             assert not f.lower().endswith((".wav", ".mp3", ".ogg", ".webm", ".flac", ".m4a", ".opus")), f
             with open(os.path.join(dirpath, f), "rb") as fh:
                 assert b"nepaudio" not in fh.read()
+
+
+def _text_anywhere(c: Any, needle: str) -> bool:
+    """Staat de tekst ergens in de database (alle tabellen, als JSON per rij)?"""
+    with db(c) as ses:
+        for (tbl,) in ses.execute(text("SELECT tablename FROM pg_tables WHERE schemaname = current_schema()")):
+            sql = text(f'SELECT count(*) FROM "{tbl}" t WHERE t::text LIKE :p')  # noqa: S608
+            n = ses.execute(sql, {"p": f"%{needle}%"}).scalar()
+            if n:
+                return True
+    return False
+
+
+def test_transcript_text_gone_from_idempotency_after_delete_and_end(paired_client: Any, auth: Auth) -> None:
+    c = paired_client
+    needle = "unieketekstvoordelete"
+    for afsluiten in ("delete", "end", "clear"):
+        s = start(c, auth)
+        k = str(uuid.uuid4())
+        h = idem(auth("viewer", sub="user-a"), key=k)
+        r = c.post(f"{V}/sessions/{s['id']}/turns", json={"text": needle}, headers=h)
+        assert r.status_code == 201 and needle in r.text
+        assert _text_anywhere(c, needle)
+        if afsluiten == "delete":
+            assert c.delete(f"{V}/sessions/{s['id']}", headers=idem(auth("viewer", sub="user-a"))).status_code == 200
+        elif afsluiten == "end":
+            assert c.post(f"{V}/sessions/{s['id']}/end", headers=idem(auth("viewer", sub="user-a"))).status_code == 200
+        else:
+            assert (
+                c.delete(f"{V}/sessions/{s['id']}/transcripts", headers=idem(auth("viewer", sub="user-a"))).status_code
+                == 200
+            )
+        assert not _text_anywhere(c, needle), afsluiten
+        if afsluiten != "clear":  # bij clear leeft de sessie nog: dezelfde key is dan gewoon een nieuwe beurt
+            r = c.post(f"{V}/sessions/{s['id']}/turns", json={"text": needle}, headers=h)
+            assert r.status_code in (404, 410) and needle not in r.text, afsluiten
+        c.delete(f"{V}/sessions/{s['id']}", headers=idem(auth("viewer", sub="user-a")))
+
+
+def test_max_turns_gives_409(paired_client: Any, auth: Auth, monkeypatch: pytest.MonkeyPatch) -> None:
+    c = paired_client
+    monkeypatch.setattr(voice_service, "MAX_TURNS", 2)
+    s = start(c, auth)
+    assert turn(c, auth, s["id"]).status_code == 201 and turn(c, auth, s["id"]).status_code == 201
+    r = turn(c, auth, s["id"])
+    assert r.status_code == 409 and r.json()["code"] == "te_veel_beurten"
+
+
+def test_consent_expires_at_without_timezone_is_422(paired_client: Any, auth: Auth) -> None:
+    body = {"device_id": "tel-1", "kind": "microphone", "consent_text_version": CONSENT_TEXT_VERSION}
+    body |= {"bevestiging": True, "expires_at": "2099-01-01T00:00:00"}
+    r = paired_client.post(f"{V}/consents", json=body, headers=idem(auth("viewer")))
+    assert r.status_code == 422
