@@ -28,9 +28,13 @@ geen docker compose, geen terminal, geen wachtwoorden, geen verplichte omgevings
 
 ## 1. Dataset maken
 
-**Datasets** → kies je pool → **Add Dataset**: Name `mt` (onder je apps-dataset), Dataset Preset **Apps**. Rechten
-hoef je niet aan te passen: bij de eerste start maakt de app gebruiker `568` (apps) eigenaar van `/appdata` en
-`/appdata/secrets`. Andere mappen raakt de app niet aan.
+**Datasets** → kies je pool → **Add Dataset**: Name `mt` (onder je apps-dataset), Dataset Preset **Apps**.
+
+Direct daarna, verplicht: **Strip ACL (recursief)**. Kies bij de dataset `mt` **Edit Permissions → Strip ACL**,
+vink recursief aan en zet eigenaar en groep op `apps` (568). De preset Apps geeft via de ACL ook `group@` en
+builtin_users (545) schrijfrechten; zonder Strip ACL kan het API-geheim leesbaar worden voor andere lokale gebruikers.
+Bij de eerste start maakt de app gebruiker `568` (apps) eigenaar van `/appdata` en `/appdata/secrets`. Andere mappen
+raakt de app niet aan.
 
 ## 2. Custom App aanmaken
 

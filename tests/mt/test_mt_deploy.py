@@ -23,7 +23,7 @@ from .conftest import REPO_ROOT
 DOCKERFILE = (REPO_ROOT / "deploy" / "mt" / "Dockerfile").read_text(encoding="utf-8")
 MANIFEST_PATH = REPO_ROOT / "deploy" / "manifest" / "mt.manifest.yaml"
 MANIFEST: dict[str, Any] = yaml.safe_load(MANIFEST_PATH.read_text(encoding="utf-8"))
-# contract 1.4 §1.1, rij mt: dezelfde vaste basisimage als de alles-in-één image
+# contract 1.4 §1.1, rij mt: de vaste basisimage van mt (een andere digest dan die van de alles-in-één image)
 BASE_DIGEST = "sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64"
 VERBODEN = re.compile(r"^(torch|transformers|tokenizers|safetensors|huggingface[-_]hub|accelerate)\b", re.I)
 

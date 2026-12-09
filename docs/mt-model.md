@@ -49,7 +49,7 @@ runtime-image neemt alleen de vijf artefactbestanden over.
 
 Bij elke start controleert de app elk artefactbestand en het geheel tegen `MODEL.json`. Ontbreekt een bestand, staat
 er een bestand bij of wijkt één byte af, dan laadt de motor niet: `/readyz` geeft 503 met de reden
-(`model_ontbreekt`, `model_sha256_afwijkend`, `modelbeschrijving_ongeldig`) en vertalen geeft 503
+(`model_ontbreekt`, `model_sha256_afwijkend`, `model_onleesbaar`, `modelbeschrijving_ongeldig`) en vertalen geeft 503
 `engine_unavailable`. Daarna volgt een zelftest met de vaste testzin uit `MODEL.json`; een lege of onvertaalde uitvoer
 houdt de app ook niet-ready (`zelftest_mislukt`).
 

@@ -11,6 +11,9 @@ Excel-statussen en validatiewaarden, en elke test die als bewijs wordt genoemd b
   hun eigen statussen. Naast Excel-ID's mogen contractpunten (``C1.3-ZPA-<nn>`` uit ``CONTRACT_1.3_CONFORMITEIT.md``,
   ``C1.2-<code>``) en reviews (``REVIEW-zoeken-en-persoonlijke-ai-<onderwerp>``) een eigen regel hebben, met de
   statussen van het blad Werkpakketten.
+- Is maar een deel van een testrij uitgevoerd (bijv. JLT-27: alleen het deel van de mt-app), dan mag die rij
+  ``Sim-getest``/``Unit-getest`` dragen, alleen bij status ``Bezig`` en met een ``opmerking`` die zegt wat niet is
+  uitgevoerd (zelfde regel als jelly-leon, ADR-0028; §11 heeft geen waarde voor een deels uitgevoerde testrij).
 """
 
 from __future__ import annotations
@@ -37,6 +40,7 @@ NIET_GEVALIDEERD = {
 }
 ALTIJD = NIET_GEVALIDEERD | {"Intel-iGPU-getest (ontwikkelmachine)", "Niet getest"}
 WERKPAKKET = {"Niet gestart", "Bezig", "Geblokkeerd", "N.v.t."}
+DEELS = {"Sim-getest", "Unit-getest"}  # deels uitgevoerde testrij (zie docstring)
 # (patroon van de ID, toegestane statussen, toegestane validatiewaarden) per Excel-blad (§11)
 BLADEN = [
     (
@@ -78,11 +82,17 @@ def test_item_volgt_paragraaf_11(item: dict[str, Any]) -> None:
     blad = next(((s, v) for p, s, v in BLADEN if p.fullmatch(item["id"])), None)
     assert blad is not None, f"onbekende soort ID: {item['id']}"
     statussen, validaties = blad
+    testrij = re.fullmatch(r"EX\d{2}|JLT-\d{2}", item["id"]) is not None
+    if testrij:
+        validaties = validaties | DEELS
     assert item["status"] in statussen and item["status"] not in NOOIT, (item["id"], item["status"])
     assert item["validatie"].strip(), "een lege validatie is nooit toegestaan"
     waarden = item["validatie"].split("; ")
     assert all(w in validaties for w in waarden), (item["id"], item["validatie"])  # ook nooit leeg
     assert len(waarden) == len(set(waarden))
+    if testrij and DEELS & set(waarden):
+        assert item["status"] == "Bezig" and item["opmerking"].strip(), (item["id"], "deels uitgevoerde testrij")
+        assert not (blad[1] - ALTIJD) & set(waarden), (item["id"], "deels én hele rij tegelijk")
     if "Niet getest" in waarden:
         assert item["status"] == "Niet gestart", (item["id"], "'Niet getest' alleen bij status 'Niet gestart'")
 

@@ -56,16 +56,20 @@ def verify_artifact(model_json: Path, model_dir: Path) -> dict[str, Any]:
         raise EngineError("modelbeschrijving_ongeldig", "MODEL.json noemt geen consistent artefact")
     if not model_dir.is_dir():
         raise EngineError("model_ontbreekt", f"modelmap {model_dir} ontbreekt")
-    present = {p.name for p in model_dir.iterdir()}
-    if present != set(expected):
-        raise EngineError(
-            "model_ontbreekt",
-            f"modelmap wijkt af: ontbreekt {sorted(set(expected) - present)}, extra {sorted(present - set(expected))}",
-        )
-    for name, digest in expected.items():
-        path = model_dir / name
-        if path.is_symlink() or not path.is_file() or sha256_file(path) != digest:
-            raise EngineError("model_sha256_afwijkend", f"sha256 van {name} wijkt af van MODEL.json")
+    try:
+        present = {p.name for p in model_dir.iterdir()}
+        if present != set(expected):
+            raise EngineError(
+                "model_ontbreekt",
+                f"modelmap wijkt af: ontbreekt {sorted(set(expected) - present)}, "
+                f"extra {sorted(present - set(expected))}",
+            )
+        for name, digest in expected.items():
+            path = model_dir / name
+            if path.is_symlink() or not path.is_file() or sha256_file(path) != digest:
+                raise EngineError("model_sha256_afwijkend", f"sha256 van {name} wijkt af van MODEL.json")
+    except OSError as exc:  # bijv. PermissionError: anders stopt prepare() stil op bezig_met_laden
+        raise EngineError("model_onleesbaar", f"modelmap onleesbaar: {type(exc).__name__}") from None
     return model
 
 

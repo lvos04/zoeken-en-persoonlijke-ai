@@ -4,21 +4,27 @@ Alles over een echte socket tegen de echte dienst met een deterministische motor
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import hmac
 import json
 import logging
 import os
+import socket
 import stat
 import threading
+import time
+import tracemalloc
 from pathlib import Path
 from typing import Any
 
 import pytest
+from mt_app import engine as mt_engine
 from mt_app import server as mt_server
-from mt_app.server import MAX_BODY, load_or_create_secret
+from mt_app.engine import EngineError, verify_artifact
+from mt_app.server import MAX_BODY, State, load_or_create_secret, prepare
 
-from .conftest import Mt, make_artifact, start
+from .conftest import FakeEngine, Mt, make_artifact, start
 
 
 def batch(n: int = 2, **over: Any) -> dict[str, Any]:
@@ -129,6 +135,45 @@ def test_te_groot_chunked_zonder_content_length_413(mt: Mt) -> None:
     assert answer.startswith(b"HTTP/1.1 413 "), answer[:80]
 
 
+def _send_quietly(sock: socket.socket, data: bytes) -> None:
+    with contextlib.suppress(OSError):
+        sock.sendall(data)
+
+
+@pytest.mark.parametrize("size_line", [b"-1", b"-0x1", b"-01", b"0x1", b"+1", b"1 1", b"123456789"])
+def test_ongeldige_chunkgrootte_direct_400_zonder_de_body_te_lezen(mt: Mt, size_line: bytes) -> None:
+    """B1: ``int(x, 16)`` accepteert ``-1``; ``read(-1)`` las dan vóór auth tot EOF. Nu: zonder geheim, met meer dan
+    1 MiB erachter, direct 400 en de server sluit, terwijl de client zijn schrijfkant open houdt."""
+    head = b"POST /translate/v1/batch HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n"
+    data = b"a" * (2 * MAX_BODY)
+    tracemalloc.start()
+    begin = time.monotonic()
+    try:
+        with socket.create_connection(("127.0.0.1", mt.port), timeout=10) as s:
+            s.sendall(head + size_line + b"\r\n")
+            sender = threading.Thread(target=_send_quietly, args=(s, data), daemon=True)
+            sender.start()
+            chunks = []
+            while True:  # nooit shutdown(SHUT_WR): sluit de server niet zelf, dan volgt TimeoutError
+                try:
+                    chunk = s.recv(65536)
+                except ConnectionResetError:
+                    break
+                if not chunk:
+                    break
+                chunks.append(chunk)
+            sender.join(10)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    answer = b"".join(chunks)
+    assert answer.startswith(b"HTTP/1.1 400 "), answer[:80]
+    assert json.loads(answer.split(b"\r\n\r\n", 1)[1])["message"] == "Ongeldige chunked body."
+    assert time.monotonic() - begin < 5
+    assert peak < MAX_BODY, peak  # de body is niet in het geheugen gelezen
+    assert mt.engine is not None and len(mt.engine.calls) == 1
+
+
 def test_chunked_binnen_de_grens_werkt(mt: Mt) -> None:
     data = json.dumps(batch(1)).encode()
     payload = (
@@ -187,6 +232,34 @@ def test_ongeldige_invoer_422_als_geheel_nooit_afgekapt(mt: Mt, change: dict[str
 def test_geen_json_422(mt: Mt) -> None:
     status, body, _ = mt.request("POST", "/translate/v1/batch", b"{kapot")
     assert status == 422 and body["code"] == "validation_error"
+
+
+def test_diep_geneste_json_422_geen_recursionerror(mt: Mt, capsys: pytest.CaptureFixture[str]) -> None:
+    """B2: 200 000 keer ``[`` (binnen 1 MiB) gaf RecursionError, geen antwoord en een traceback."""
+    status, body, _ = mt.request("POST", "/translate/v1/batch", b"[" * 200_000)
+    assert status == 422 and body["details"]["fouten"] == [{"veld": "", "fout": "geen JSON"}]
+    assert "Traceback" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("line", "status"),
+    [
+        (b"GET / HTTP/9.9", b"505"),
+        (b"GET /x?secret=1 extra HTTP/1.1", b"400"),
+        (b"GET /x?secret=1" + b"a" * 70_000 + b" HTTP/1.1", b"414"),
+    ],
+)
+def test_misvormde_verzoekregel_krijgt_antwoord_zonder_traceback_of_query_in_de_log(
+    mt: Mt, caplog: pytest.LogCaptureFixture, capsys: pytest.CaptureFixture[str], line: bytes, status: bytes
+) -> None:
+    """B3/K1: ``path`` en ``command`` ontbreken dan; log_request gaf AttributeError en de client kreeg niets."""
+    with caplog.at_level(logging.INFO, logger="mt"):
+        answer = mt.raw(line + b"\r\nHost: x\r\n\r\n")
+    assert status in answer[:2000], answer[:200]  # bij HTTP/9.9 stuurt de basisklasse alleen de foutpagina
+    err = capsys.readouterr().err
+    assert "AttributeError" not in err and "Traceback" not in err
+    assert f"http: code {status.decode()}" in caplog.text
+    assert "secret" not in caplog.text and "extra" not in caplog.text and "9.9" not in caplog.text
 
 
 @pytest.mark.parametrize(("src", "tgt"), [("de", "nl"), ("nl", "en"), ("en", "fr")])
@@ -295,6 +368,40 @@ class _EchoEngine:
 
     def translate(self, texts: list[str], beam_size: int, max_length: int) -> list[str]:
         return list(texts)
+
+
+def test_onleesbaar_model_geeft_een_reden_en_blijft_niet_hangen(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """K3: een PermissionError bij het lezen stopte prepare() stil op ``bezig_met_laden``."""
+    model_json, model_dir = make_artifact(tmp_path)
+
+    def geweigerd(path: Path) -> str:
+        raise PermissionError(13, "geweigerd")
+
+    monkeypatch.setattr(mt_engine, "sha256_file", geweigerd)
+    with pytest.raises(EngineError) as exc:
+        verify_artifact(model_json, model_dir)
+    assert exc.value.code == "model_onleesbaar"
+    for mt in start(tmp_path, model_json, model_dir):
+        assert mt.request("GET", "/readyz", token=None)[1] == {"status": "not_ready", "reason": "model_onleesbaar"}
+
+
+def test_model_staat_klaar_voordat_de_motor_ready_maakt(tmp_path: Path) -> None:
+    """K2: ``ready`` hangt aan ``engine``; ``model`` moet er dan al zijn (anders KeyError in /readyz)."""
+    order: list[str] = []
+
+    class Volgorde(State):
+        def __setattr__(self, name: str, value: Any) -> None:
+            if name in ("engine", "model") and value:
+                order.append(name)
+            super().__setattr__(name, value)
+
+    model_json, model_dir = make_artifact(tmp_path)
+    state = Volgorde(threads=1)
+    secret_file = tmp_path / "appdata" / "secrets" / "mt_api_key"
+    prepare(state, secret_file, model_json, model_dir, FakeEngine, threading.Event(), 0.01)
+    assert state.ready and order == ["model", "engine"]
 
 
 def test_zelftest_die_niet_vertaalt_houdt_de_dienst_niet_ready(tmp_path: Path) -> None:

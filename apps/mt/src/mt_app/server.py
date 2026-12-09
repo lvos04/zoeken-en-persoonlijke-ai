@@ -17,6 +17,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import secrets
 import socket
 import stat
@@ -133,7 +134,9 @@ def prepare(
                 )
         if state.engine is None and state.secret_digest is not None:
             try:
-                state.engine, state.model = load_engine(model_json, model_dir, state.threads, factory)
+                engine, model = load_engine(model_json, model_dir, state.threads, factory)
+                state.model = model  # eerst het model: ``ready`` hangt aan ``engine`` (geen startrace)
+                state.engine = engine
             except EngineError as exc:
                 state.reason = exc.code
                 log.error("FOUT: vertaalmotor niet klaar (%s): %s", exc.code, exc)
@@ -295,7 +298,13 @@ class Handler(BaseHTTPRequestHandler):
         total = 0
         try:
             while True:
-                size = int(self.rfile.readline(1024).split(b";")[0].strip(), 16)
+                size_part = self.rfile.readline(1024).split(b";")[0].strip()
+                # alleen zuivere hex: int(..., 16) accepteert ook "-1" en "0x1", en read(-1) leest tot EOF
+                if not re.fullmatch(rb"[0-9A-Fa-f]{1,8}", size_part):
+                    raise ValueError
+                size = int(size_part, 16)
+                if size < 0:
+                    raise ValueError
                 if size == 0:
                     while self.rfile.readline(1024) not in (b"\r\n", b"\n", b""):
                         pass
@@ -314,11 +323,14 @@ class Handler(BaseHTTPRequestHandler):
     # ------------------------------------------------------------------ logging zonder inhoud
     def log_request(self, code: int | str = "-", size: int | str = "-") -> None:
         duur = (time.monotonic() - getattr(self, "_start", time.monotonic())) * 1000
-        log.info("%s %s %s %.0f ms", self.command, urlsplit(self.path).path, code, duur)
+        # bij een misvormde verzoekregel zijn ``path`` en ``command`` nog niet gezet
+        command = getattr(self, "command", None) or "-"
+        log.info("%s %s %s %.0f ms", command, urlsplit(getattr(self, "path", "")).path, code, duur)
 
     def log_message(self, format: str, *args: Any) -> None:
-        # de basisklasse geeft hier alleen fouten met de verzoekregel door, nooit headers of body
-        log.warning("http: %s", (format % args)[:200])
+        # nooit de argumenten (verzoekregel met query): alleen de vaste tekst en hooguit een statuscode
+        code = next((int(a) for a in args if isinstance(a, int)), None)
+        log.warning("http: %s%s", format.split("%", 1)[0].rstrip(" :,(") or "fout", f" {code}" if code else "")
 
     # ------------------------------------------------------------------ routes
     def _authorized(self) -> bool:
@@ -397,7 +409,7 @@ class Handler(BaseHTTPRequestHandler):
     def _batch(self, engine: Engine, raw: bytes) -> None:
         try:
             body = json.loads(raw.decode("utf-8"))
-        except (UnicodeDecodeError, ValueError):
+        except (UnicodeDecodeError, ValueError, RecursionError):  # RecursionError: diep geneste JSON
             self._error(
                 422,
                 "validation_error",
