@@ -1,0 +1,436 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "mt (vertaalapp)",
+    "version": "0.1.0",
+    "description": "Optionele vertaalapp en->nl (S-P5-103, B03 §F3.5.4). Statisch bijgehouden; tests/mt/test_mt_deploy.py controleert dat de paden gelijk zijn aan de routes van de server."
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Geheim uit /appdata/secrets/mt_api_key (MT_API_KEY_FILE)."
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "details",
+          "trace_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object"
+          },
+          "trace_id": {
+            "type": "string"
+          }
+        }
+      },
+      "Ready": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "enum": [
+              "ready",
+              "not_ready"
+            ]
+          },
+          "artifact_sha256": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "Models": {
+        "type": "object",
+        "required": [
+          "models"
+        ],
+        "properties": {
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "pair",
+                "revision",
+                "artifact_sha256",
+                "license",
+                "quantization",
+                "threads"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "pair": {
+                  "type": "string"
+                },
+                "revision": {
+                  "type": "string"
+                },
+                "artifact_sha256": {
+                  "type": "string"
+                },
+                "license": {
+                  "type": "string"
+                },
+                "quantization": {
+                  "type": "string"
+                },
+                "threads": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "BatchRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "model_id",
+          "source_lang",
+          "target_lang",
+          "segments"
+        ],
+        "properties": {
+          "model_id": {
+            "type": "string"
+          },
+          "source_lang": {
+            "type": "string"
+          },
+          "target_lang": {
+            "type": "string"
+          },
+          "segments": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 512,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "text"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 1000
+                },
+                "context_before": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 1000
+                },
+                "context_after": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 1000
+                }
+              }
+            }
+          },
+          "options": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "beam_size": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8,
+                "default": 4
+              },
+              "max_length": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 512,
+                "default": 256
+              }
+            }
+          }
+        }
+      },
+      "BatchResponse": {
+        "type": "object",
+        "required": [
+          "model_id",
+          "revision",
+          "segments",
+          "elapsed_ms"
+        ],
+        "properties": {
+          "model_id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "elapsed_ms": {
+            "type": "integer"
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "text"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/healthz": {
+      "get": {
+        "summary": "Leeft het proces",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Proces leeft.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "const": "ok"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Verzoek groter dan 1 MiB (payload_too_large, details.max_bytes), vóór routering en aanmelding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "summary": "Model geladen en sha256 geverifieerd",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Klaar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ready"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Verzoek groter dan 1 MiB (payload_too_large, details.max_bytes), vóór routering en aanmelding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Niet klaar, met reden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ready"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/translate/v1/models": {
+      "get": {
+        "summary": "Beschikbaar model",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Model met herkomst.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Models"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Geen of een ongeldig geheim (geen_token, ongeldig_token).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Verzoek groter dan 1 MiB (payload_too_large, details.max_bytes), vóór routering en aanmelding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Model niet geladen of motor bezet (engine_unavailable, busy).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconden tot een nieuwe poging."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/translate/v1/batch": {
+      "post": {
+        "summary": "Segmenten vertalen (volgorde blijft gelijk)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Vertaling.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ongeldige invoer (validation_error) of taalpaar niet ondersteund (language_pair_unsupported).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Geen of een ongeldig geheim (geen_token, ongeldig_token).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Verzoek groter dan 1 MiB (payload_too_large, details.max_bytes), vóór routering en aanmelding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Model niet geladen of motor bezet (engine_unavailable, busy).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconden tot een nieuwe poging."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,108 @@
+# Manifest (manifeststandaard v1 van appstore-en-fork, platformcontract 1.4 §9 en E-003) van de optionele model-app mt
+# (vertaling en->nl, S-P5-103, B03-044). Standaard uit, geen uitgaand verkeer, geen GPU. Installatie uitsluitend als
+# standaard TrueNAS Custom App (deploy/mt/CUSTOM_APP.md); nooit compose/YAML. Geen omgevingsvariabelen, geen HUB_*,
+# geen geheimen: het API-geheim maakt de app zelf aan in /appdata/secrets/mt_api_key.
+# OPEN (S-P5-103): image.digest is null tot de eerste release van de mt-image; tot dan geeft de validator met
+# model_app-regels (appstore-en-fork na dec0f37) model_app_digest_ontbreekt. De gepinde validator in de CI kent het
+# model_app-blok nog niet; het ophogen van die pin is een orchestratiestap (skill contractkopie-pins). Zie
+# deploy/mt/CUSTOM_APP.md en het rapport van S-P5-103.
+manifest_version: "1"
+app_id: mt
+name: Vertaling (mt)
+owner_repo: lvos04/zoeken-en-persoonlijke-ai
+category: ai
+description_nl: >-
+  Optionele vertaalapp (standaard uit): Engels naar Nederlands met OPUS-MT via CTranslate2, alleen CPU. Het model zit
+  in de image en wordt bij elke start op sha256 gecontroleerd; de app downloadt niets en heeft geen uitgaand verkeer.
+version: "0.1.0"
+install:
+  method: custom_app
+image:
+  repository: ghcr.io/lvos04/mt
+  tag: "0.1.0"
+  digest: null
+custom_app:
+  storage:
+    - name: appdata
+      type: host_path
+      host_path: {param: appdata_path}
+  env: []
+  resources:
+    cpus: 2
+    memory_mib: 1024
+  gpu: none
+  run_as:
+    mode: image_default
+  timezone: {param: timezone}
+  restart_policy: unless-stopped
+parameters:
+  - name: host_port
+    type: port
+    source: default
+    default: 30470
+    required: true
+    description_nl: Hostpoort; voorstel uit het platformcontract, de Hub controleert vóór installatie op conflicten.
+  - name: appdata_path
+    type: path
+    source: dataset_picker
+    dataset_role: mt_appdata
+    required: true
+    description_nl: Dataset voor /appdata (alleen het API-geheim in /appdata/secrets; het model zit in de image).
+  - name: timezone
+    type: timezone
+    source: wizard
+    required: true
+    description_nl: Tijdzone van de NAS, gemeten of bevestigd in de onboarding-wizard.
+storage:
+  - name: appdata
+    mount: /appdata
+    kind: data
+    required_dataset_role: mt_appdata
+    description_nl: Alleen /appdata/secrets/mt_api_key (0600, eigenaar 568). Geen vertaalde tekst, geen model.
+network:
+  ports:
+    - name: api
+      container_port: 30470
+      host_port: {param: host_port}
+      protocol: tcp
+      purpose_nl: Vertaal-API /translate/v1 (met geheim), /healthz en /readyz
+  host_network: false
+  host_network_reason: null
+privileges:
+  privileged: false
+  cap_add: []
+  devices: []
+  gpu: none
+privilege_reason: null
+healthcheck:
+  type: builtin
+  # monitorplan (contract §9): /readyz zonder auth; 200 alleen met geladen en geverifieerd model
+  monitor: {pad: /readyz, verwachte_status: 200, timeout_s: 10, interval_s: 60}
+backup:
+  db_export: {method: none}
+  snapshot_datasets: [appdata]
+  rpo: PT24H
+  rto: PT4H
+dependencies: []
+sso: none
+risk:
+  install: R2
+  update: R2
+  uninstall: R2
+upgrade:
+  migrations: false
+  tag_only_rollback_safe: true
+decisions_required: []
+docs: [B15_SPRAAK_PERSOONLIJKE_AI]
+validation_status: unvalidated
+compatibility:
+  truenas_min_version: "24.10.2.2"
+  truenas_max_version: null
+  ix_app_min_version: "1.2.0"
+provenance:
+  source_repo: https://github.com/lvos04/zoeken-en-persoonlijke-ai
+  source_commit: null
+  upstream_repo: null
+  license: GPL-3.0 AND CC-BY-4.0
+accepted_findings: []
+model_app: {kind: mt, default_enabled: false, allow_egress: false, gpu_required: false}

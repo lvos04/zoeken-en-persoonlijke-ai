@@ -1,0 +1,23 @@
+Vertaalapp mt (onderdeel van zoeken-en-persoonlijke-ai, GPL-3.0) — naamsvermelding en licenties van derden
+
+Vertaalmodel
+  OPUS-MT en-nl, Helsinki-NLP (Universiteit van Helsinki)
+  Bron: https://huggingface.co/Helsinki-NLP/opus-mt-en-nl, revisie 8aad73b34ff36c090e7fc8a2eb7e2e7cca235d31
+  Oorspronkelijke gewichten: OPUS-MT-train, model en-nl opus-2019-12-04 (transformer-align)
+  Auteurs: Jörg Tiedemann en Santhosh Thottingal, "OPUS-MT - Building open translation services for the World",
+  EAMT 2020.
+  Licentie: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). De modelkaart op deze revisie draagt de tag
+  apache-2.0; de projectdocumentatie van OPUS-MT noemt CC BY 4.0. Hier geldt de strengste lezing: CC BY 4.0.
+  Wijzigingen: alleen omgezet naar het CTranslate2-formaat met int8-kwantisatie (ct2-transformers-converter,
+  CTranslate2 4.8.5); de SentencePiece-modellen zijn ongewijzigd meegekopieerd.
+  Artefact-sha256 (sha256sum * | sha256sum): 617ef0b8e7be5190bd3842c863416bde04cde3bef0ee03c73890ec3abd4c0d2d
+  Geen garantie: het model wordt geleverd zoals het is.
+
+Bibliotheken in de image
+  CTranslate2 4.8.5 — MIT-licentie, Copyright (c) OpenNMT (https://github.com/OpenNMT/CTranslate2)
+  SentencePiece 0.2.3 — Apache License 2.0, Copyright Google (https://github.com/google/sentencepiece)
+  NumPy 2.5.4 — BSD-3-Clause, Copyright NumPy Developers
+  PyYAML 6.0.4 — MIT-licentie, Copyright Ingy döt Net en Kirill Simonov
+  Python 3.12 — Python Software Foundation License
+
+Het omzettools (torch, transformers) zit niet in deze image.

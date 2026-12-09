@@ -264,5 +264,19 @@
   "Afhankelijkheid": "Testrij (blad Testmatrix); startstatus Niet gestart; bewijs bij B03-054, B03-059",
   "Bron": "02_BOUWPLANNEN/B03_UNIVERSELE_MEDIASERVER.md",
   "Document": "02_BOUWPLANNEN/B03_UNIVERSELE_MEDIASERVER.md"
+ },
+ {
+  "ID": "B03-044",
+  "Project": "Universele mediaserver",
+  "Fase": "F4 - Automatisering",
+  "Soort": "Bouwen",
+  "Taak": "Lokale vertaalmotor als optionele app (standaard uit) en licentiebewaking",
+  "Uitvoering": "Programmafase: P5. Vertalen gebeurt alleen in een optionele app mt, standaard uit (besluit B-F3-1 (BG-18, BG-06); Δ-CONTRACT-MT voor de apptabel in contract §2). De app heeft een eigen container met eigen CPU- en RAM-grens en de interface /translate/v1 (healthz, readyz, models, batch; de 1 MiB-grens geldt daar vóór auth, volgens contract §5). Model: OPUS-MT en-nl (CC-BY 4.0, strengste lezing) via CTranslate2 4.8.5 int8, op de CPU en zonder GPU. Het CT2-artefact wordt eenmalig buiten de NAS omgezet (in CI of op de ontwikkelmachine, onder docker-build.lock), met vastgelegde herkomst (HF-revisie 8aad73b3, converterversie, commando, sha256). Het wordt in de mt-image meegeleverd of door de beheerder in de app geüpload, en nooit in een container of op de NAS omgezet. In de jelly-leon-image komen geen torch, transformers of ctranslate2. Het geheim van de app plakt de beheerder in de Jelly Leon-pluginpagina (alleen schrijven; vault-bestand 0600, nooit in de XML). Het motoradres mag alleen loopback, RFC 1918 of ULA zijn (niet 100.64/10), met een IP-controle per verbinding en zonder redirects te volgen. De Ollama-route blijft experimenteel en standaard uit (alleen Apache-2.0/MIT, nooit op de A310) tot er een gemeten budget op de NAS is. Geen cloud- of betaalde vertaler. Licentie-inventaris en NOTICE met naamsvermelding.",
+  "Acceptatie": "Standaard staat vertalen uit: POST /media/v1/subtitles/items/{itemId}/jobs met mode translate geeft 501 capability_unavailable, terwijl sync en QC werken; de mt-image bevat het artefact met de bekende sha256, slaagt voor de zelftest (vaste testzin) en bevat geen torch of transformers; de jelly-leon-image bevat geen ctranslate2, sentencepiece, torch of transformers (pip-lijst en SBOM); een NC-model, een externe host of een adres in 100.64/10 als EngineUrl wordt geweigerd; een artefact met een verkeerde sha256 wordt geweigerd en installeert niets; het mt-geheim staat niet in de pluginconfiguratie-XML, niet in GET /Plugins/{id}/Configuration, niet in logs en niet in de export; zonder gemeten budget geeft de Ollama-route 501; de netwerklog toont geen verkeer buiten het LAN.",
+  "Risico": "Hoog",
+  "Prioriteit": "P1",
+  "Afhankelijkheid": "B03-041; besluiten B-F3-1 (BG-18, BG-06) (mt-app) en B-F3-5 (BG-18, BG-06) (LLM-route); Δ-CONTRACT-MT (contract §1/§2: optionele app, repo en app_id); P5 lokale AI; optionele model-apps standaard zonder GPU of alleen op de UHD 770",
+  "Bron": "https://github.com/OpenNMT/CTranslate2",
+  "Document": "02_BOUWPLANNEN/B03_UNIVERSELE_MEDIASERVER.md"
  }
 ]

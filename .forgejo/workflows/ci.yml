@@ -50,10 +50,13 @@ jobs:
       - name: Ruff (lint + opmaak)
         run: |
           (cd apps/api && ruff check . && ruff format --check .)
-          ruff check tests/e2e tests/interop tests/ui deploy/allinone && ruff format --check tests/e2e tests/interop tests/ui deploy/allinone
+          ruff check tests/e2e tests/interop tests/ui deploy/allinone apps/mt tests/mt
+          ruff format --check tests/e2e tests/interop tests/ui deploy/allinone apps/mt tests/mt
       - name: Mypy
         working-directory: apps/api
-        run: mypy
+        run: |
+          mypy
+          mypy ../mt/src/mt_app
       - name: Peil en platformcontract ophalen uit ai-server-manager
         env:
           BRON_TOKEN: ${{ secrets.BRON_LEESTOKEN }}
@@ -113,6 +116,13 @@ jobs:
           chown nobody:nogroup "$testmap"
           TMPDIR="$testmap" XDG_CACHE_HOME="$testmap/cache" setpriv --reuid=nobody --regid=nogroup --clear-groups \
             "$RUNNER_TEMP/dienst/bin/python" -m pytest -q -p no:cacheprovider
+      - name: Vertaalapp mt (nepmotor, echte socket; als een gewone gebruiker)
+        run: |
+          testmap=$(mktemp -d "$RUNNER_TEMP/mt-gebruiker-XXXXXXXX")
+          trap 'rm -rf "$testmap"' EXIT
+          chown nobody:nogroup "$testmap"
+          TMPDIR="$testmap" setpriv --reuid=nobody --regid=nogroup --clear-groups \
+            "$RUNNER_TEMP/dienst/bin/python" -m pytest -q tests/mt -p no:cacheprovider
       - name: Migraties op en neer
         env:
           SEARCH_AI_DATA_DIR: ${{ runner.temp }}/zoek-mig
@@ -133,7 +143,8 @@ jobs:
           auditcache=$(mktemp -d "$RUNNER_TEMP/zoek-audit-XXXXXXXX")
           trap 'rm -rf "$auditcache"' EXIT
           XDG_CACHE_HOME="$auditcache" PIP_CACHE_DIR="$auditcache/pip" \
-            pip-audit -r apps/api/requirements.lock --progress-spinner off --cache-dir "$auditcache/adviezen"
+            pip-audit -r apps/api/requirements.lock -r apps/mt/requirements.lock --progress-spinner off \
+            --cache-dir "$auditcache/adviezen"
       - name: Eigen testdatabase en netwerk opruimen
         if: always()
         run: bash .forgejo/testdatabase.sh stop
@@ -208,3 +219,22 @@ jobs:
           trap 'docker image rm "$image" >/dev/null' EXIT
           docker buildx build --load -f deploy/allinone/Dockerfile --build-arg "VERSION=$GITHUB_SHA" -t "$image" .
           bash deploy/allinone/smoke-test.sh "$image"
+
+  mt-image:
+    # Zwaar: alleen bij PR, push naar main/hotfix-*, tags en handmatig (workflow_dispatch = afvinkroute op ccr).
+    # Bouwt de vertaalapp (S-P5-103): de fase 'omzetten' haalt de bron op de vaste revisie, zet om en faalt als het
+    # artefact afwijkt van apps/mt/MODEL.json; de rooktest start de image zonder uitgaand verkeer.
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/hotfix-') || startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    needs: python
+    steps:
+      - uses: https://code.forgejo.org/actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Vertaalapp mt bouwen, zonder uitgaand verkeer starten en controleren
+        run: |
+          image="mt:ci-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          trap 'docker image rm "$image" >/dev/null' EXIT
+          docker buildx build --load -f deploy/mt/Dockerfile --build-arg "VERSION=$GITHUB_SHA" -t "$image" .
+          bash deploy/mt/smoke-test.sh "$image"

@@ -1,0 +1,54 @@
+{
+  "model_id": "opus-mt-en-nl",
+  "paar": "en-nl",
+  "bron": {
+    "repository": "Helsinki-NLP/opus-mt-en-nl",
+    "revisie": "8aad73b34ff36c090e7fc8a2eb7e2e7cca235d31",
+    "revisie_datum": "2023-08-16",
+    "url": "https://huggingface.co/Helsinki-NLP/opus-mt-en-nl",
+    "oorspronkelijk": "OPUS-MT en-nl (opus-2019-12-04, transformer-align), Helsinki-NLP / Universiteit van Helsinki",
+    "bestanden": {
+      "README.md": "0a0fbb867d334fca38994124f7416196e0323d7749edd307a512bb41b9b9e486",
+      "config.json": "d64feaab43c91ef67f7c743ba539f520ce554abcca859f67a00b1346e01bb48c",
+      "generation_config.json": "73e1fcce590b8c914675349db051e860ccec134280f7cea30e36cb1ac04bedad",
+      "pytorch_model.bin": "8b2ff97027f9b35904984dca8508ab633dfffc4e58c7fbedb7eb236d2a937a36",
+      "source.spm": "d05781fde84b8793191528a7a176e1b17f96265388f602379ee6ae3139f59141",
+      "target.spm": "f538d23d4b30641cd97c608d2a83890d503aa1286a5560f19ef949404a786e94",
+      "tokenizer_config.json": "3414714550ffa39dd0882835044b0363b0ef2ff8d845d806cc139aca5dfaa3ba",
+      "vocab.json": "52ef60fa185ed5a6a6e75a4ea45de99582f1c1493df1c072a784489697407b2b"
+    }
+  },
+  "licentie": {
+    "spdx": "CC-BY-4.0",
+    "toelichting": "De modelkaart op de bronrevisie draagt de tag apache-2.0; de projectdocumentatie van OPUS-MT noemt CC-BY 4.0. De strengste lezing geldt (BG-18, B03 F3.1.3): CC-BY 4.0 met naamsvermelding.",
+    "naamsvermelding": "OPUS-MT en-nl van Helsinki-NLP (Jörg Tiedemann en Santhosh Thottingal, 'OPUS-MT - Building open translation services for the World', EAMT 2020), omgezet naar CTranslate2 int8; gewijzigd: alleen formaat en kwantisatie."
+  },
+  "omzetting": {
+    "waar": "eenmalig buiten de NAS: wegwerpcontainer op de ontwikkelmachine onder docker-build.lock, en herhaald in de bouwfase 'omzetten' van deploy/mt/Dockerfile in de CI; nooit op de NAS en nooit in de mt-image",
+    "basisimage": "mirror.gcr.io/library/python:3.12.16-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64",
+    "converter": "ct2-transformers-converter",
+    "versies": {
+      "ctranslate2": "4.8.5",
+      "transformers": "5.22.2",
+      "torch": "2.15.0+cpu",
+      "sentencepiece": "0.2.3"
+    },
+    "commando": "ct2-transformers-converter --model {bron} --output_dir {uit} --quantization int8 --copy_files source.spm target.spm",
+    "script": "apps/mt/tools/omzetten.sh"
+  },
+  "artefact": {
+    "kwantisatie": "int8",
+    "bestanden": {
+      "config.json": "8f6496adfc930cbfecbe8281112197705c488fab47d34b4829b06d7f478909af",
+      "model.bin": "6399213f6bf2144d766438c6703e03126eaec562e91ed5d3be31e26180bd830c",
+      "shared_vocabulary.json": "78c1ea4f71b7d582051c7250032d2d959e60c5d42078f5d540951153ad836774",
+      "source.spm": "d05781fde84b8793191528a7a176e1b17f96265388f602379ee6ae3139f59141",
+      "target.spm": "f538d23d4b30641cd97c608d2a83890d503aa1286a5560f19ef949404a786e94"
+    },
+    "sha256": "617ef0b8e7be5190bd3842c863416bde04cde3bef0ee03c73890ec3abd4c0d2d",
+    "grootte_mib": 79
+  },
+  "zelftest": {
+    "bron": "The weather is nice today."
+  }
+}

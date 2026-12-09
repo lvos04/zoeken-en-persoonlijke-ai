@@ -1,0 +1,6 @@
+# Runtime van de mt-image (exact gepind). Alleen CTranslate2 en SentencePiece met hun afhankelijkheden; de HTTP-dienst
+# gebruikt de standaardbibliotheek. Nooit torch of transformers (tests/mt/test_mt_deploy.py bewaakt dat).
+ctranslate2==4.8.5
+sentencepiece==0.2.3
+numpy==2.5.4
+PyYAML==6.0.4

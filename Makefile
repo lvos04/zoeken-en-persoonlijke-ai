@@ -3,14 +3,15 @@ PY ?= .venv/bin/python
 API := apps/api
 IMAGE ?= zoeken-en-persoonlijke-ai:dev
 
-.PHONY: venv lint test e2e ui ui-echt interop openapi lock image smoke clean
+.PHONY: venv lint test e2e ui ui-echt interop openapi lock image smoke mt-test mt-image mt-smoke clean
 
 venv:
 	python3.12 -m venv .venv && .venv/bin/pip install -q -r $(API)/requirements.lock && .venv/bin/pip install -q -e '$(API)[dev]'
 
 lint:
 	cd $(API) && ../../$(PY) -m ruff check . && ../../$(PY) -m ruff format --check . && ../../$(PY) -m mypy
-	$(PY) -m ruff check tests/e2e tests/interop tests/ui deploy/allinone && $(PY) -m ruff format --check tests/e2e tests/interop tests/ui deploy/allinone
+	$(PY) -m ruff check tests/e2e tests/interop tests/ui deploy/allinone apps/mt tests/mt && $(PY) -m ruff format --check tests/e2e tests/interop tests/ui deploy/allinone apps/mt tests/mt
+	cd $(API) && ../../$(PY) -m mypy ../mt/src/mt_app
 
 test:
 	cd $(API) && ../../$(PY) -m pytest -q
@@ -57,6 +58,17 @@ image:
 
 smoke:
 	deploy/allinone/smoke-test.sh $(IMAGE)
+
+# Vertaalapp mt (S-P5-103): tests met een nepmotor; image (zet om in een wegwerpfase) en rooktest zijn zwaar (stackslot).
+MT_IMAGE ?= mt:dev
+mt-test:
+	$(PY) -m pytest -q tests/mt -p no:cacheprovider
+
+mt-image:
+	nice -n 10 docker buildx build --load -f deploy/mt/Dockerfile -t $(MT_IMAGE) .
+
+mt-smoke:
+	deploy/mt/smoke-test.sh $(MT_IMAGE)
 
 clean:
 	find . -name __pycache__ -prune -exec rm -rf {} + ; rm -rf $(API)/build .lockvenv

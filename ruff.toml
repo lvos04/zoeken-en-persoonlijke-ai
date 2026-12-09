@@ -6,3 +6,6 @@ extend = "apps/api/pyproject.toml"
 "deploy/allinone/*.py" = ["S603", "S607", "S108", "SIM105"]
 "tests/e2e/*.py" = ["S101", "S105", "S603", "SIM115"]
 "tests/interop/*.py" = ["S101", "S105", "S603", "SIM115"]
+"tests/mt/*.py" = ["S101", "S105", "S108", "S603", "S607", "SIM115"]
+# eenmalige omzetting buiten de NAS: vaste download-URL op een vaste revisie en een vast convertercommando
+"apps/mt/tools/*.py" = ["S310", "S603"]
