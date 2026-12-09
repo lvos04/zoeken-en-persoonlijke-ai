@@ -140,8 +140,8 @@ check "echte vertaling en->nl (200, niet leeg, niet de bron)" \
   "grep -q '^200 ' $WORK/vertaling.txt && python3 -c 'import json,sys; b=json.loads(open(sys.argv[1]).read().split(\" \",1)[1]); s=b[\"segments\"]; sys.exit(not (len(s)==2 and all(x[\"text\"].strip() and x[\"text\"]!=sys.argv[2] for x in s)))' $WORK/vertaling.txt '$GEHEIME_ZIN'"
 check "zonder geheim 401" "http $NAME POST /translate/v1/batch - '$(batch 1 en nl "$ZIN")' | grep -q '^401 .*geen_token'"
 check "met een fout geheim 401" "http $NAME GET /translate/v1/models fout-geheim-0123456789-0123456789-01234 - | grep -q '^401 .*ongeldig_token'"
-check "te groot (Content-Length) zonder geheim: 413, niet 401" "[ \"\$(too_large $NAME length)\" = 'HTTP/1.1 413 Payload Too Large' ]"
-check "te groot (chunked) zonder geheim: 413, niet 401" "[ \"\$(too_large $NAME chunked)\" = 'HTTP/1.1 413 Payload Too Large' ]"
+check "te groot (Content-Length) zonder geheim: 413, niet 401" "[ \"\$(too_large $NAME length | cut -d' ' -f1-2)\" = 'HTTP/1.1 413' ]"
+check "te groot (chunked) zonder geheim: 413, niet 401" "[ \"\$(too_large $NAME chunked | cut -d' ' -f1-2)\" = 'HTTP/1.1 413' ]"
 check "513 segmenten geweigerd (422)" "http $NAME POST /translate/v1/batch $GEHEIM '$(batch 513 en nl "$ZIN")' | grep -q '^422 .*validation_error'"
 check "onbekend taalpaar 422 language_pair_unsupported" \
   "http $NAME POST /translate/v1/batch $GEHEIM '$(batch 1 de nl "$ZIN")' | grep -q '^422 .*language_pair_unsupported'"
