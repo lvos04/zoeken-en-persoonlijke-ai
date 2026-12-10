@@ -2,10 +2,10 @@
 # (vertaling en->nl, S-P5-103, B03-044). Standaard uit, geen uitgaand verkeer, geen GPU. Installatie uitsluitend als
 # standaard TrueNAS Custom App (deploy/mt/CUSTOM_APP.md); nooit compose/YAML. Geen omgevingsvariabelen, geen HUB_*,
 # geen geheimen: het API-geheim maakt de app zelf aan in /appdata/secrets/mt_api_key.
-# OPEN (S-P5-103): image.digest is null tot de eerste release van de mt-image; tot dan geeft de validator met
-# model_app-regels (appstore-en-fork na dec0f37) model_app_digest_ontbreekt. De gepinde validator in de CI kent het
-# model_app-blok nog niet; het ophogen van die pin is een orchestratiestap (skill contractkopie-pins). Zie
-# deploy/mt/CUSTOM_APP.md en het rapport van S-P5-103.
+# OPEN (S-P5-103): image.digest is null tot de eerste release van de mt-image (v0.2.0, release/mt-digests.json); tot
+# dan geeft de validator met model_app-regels (appstore-en-fork na dec0f37) model_app_digest_ontbreekt. De gepinde
+# validator in de CI kent het model_app-blok nog niet; het ophogen van die pin is een orchestratiestap (skill
+# contractkopie-pins). Zie deploy/mt/CUSTOM_APP.md en het rapport van S-P5-103.
 manifest_version: "1"
 app_id: mt
 name: Vertaling (mt)
@@ -14,12 +14,12 @@ category: ai
 description_nl: >-
   Optionele vertaalapp (standaard uit): Engels naar Nederlands met OPUS-MT via CTranslate2, alleen CPU. Het model zit
   in de image en wordt bij elke start op sha256 gecontroleerd; de app downloadt niets en heeft geen uitgaand verkeer.
-version: "0.1.0"
+version: "0.2.0"
 install:
   method: custom_app
 image:
   repository: ghcr.io/lvos04/mt
-  tag: "0.1.0"
+  tag: "0.2.0"
   digest: null
 custom_app:
   storage:

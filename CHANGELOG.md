@@ -2,6 +2,29 @@
 
 ## Nog niet uitgebracht
 
+## [0.2.0] - 2026-12-10
+
+Versie 2 (P5) van *Zoeken en persoonlijke AI*: zoeken over eigen bronnen met rijbeveiliging, toestemming per bron,
+veilige vraag-en-antwoord en de nieuwe optionele vertaalapp `mt`. De afzonderlijke wijzigingen staan hieronder.
+
+- **Zoeken (B07):** bestanden, logs, Immich-metadata en de Jellyfin-bibliotheek (met kinderfilter en ondertitels met
+  tijdcode) in één index met PostgreSQL 16 + pgvector.
+- **Rijbeveiliging (RLS, ADR-0019):** zoekopdrachten lopen via een aparte queryrol met rijbeveiliging in de database;
+  het leesrecht wordt vóór de rangschikking toegepast.
+- **Toestemming (B07-001, B07-006):** alleen bronnen met actieve toestemming van de eigenaar worden geïndexeerd;
+  intrekken schoont aantoonbaar op (ook na het terugzetten van een back-up), met privacyrapport en export.
+- **Veilige vraag-en-antwoord (B07-005, ADR-0022):** alleen via een optionele lokale taalmodel-app, met citaten, zonder
+  gereedschap en met afweer van ingesloten opdrachten in bestanden en logs.
+- **Vertaalapp `mt` (S-P5-103, B03-044):** nieuwe optionele app (standaard uit) die Nederlandse ondertitels maakt:
+  Engels naar Nederlands met OPUS-MT via CTranslate2 int8, **alleen CPU**, zonder GPU en zonder uitgaand verkeer. Het
+  model zit in de image en wordt bij elke start op sha256 gecontroleerd. De release publiceert
+  `ghcr.io/lvos04/mt:0.2.0` met `mt-digests.json` en `mt-sbom.spdx.json`; installatie volgens `deploy/mt/CUSTOM_APP.md`.
+- **Contract 1.4:** de platformcontracten 1.4 zijn bytegelijk overgenomen en de manifestvalidator is gepind op
+  appstore-en-fork `6a2a22a` (kent het `model_app`-blok).
+- **Release:** tag `v0.2.0` publiceert `ghcr.io/lvos04/zoeken-en-persoonlijke-ai:0.2.0` (`digests.json`,
+  `sbom.spdx.json`) en `ghcr.io/lvos04/mt:0.2.0` (`mt-digests.json`, `mt-sbom.spdx.json`). De manifesten pinnen de
+  nieuwe digests pas na de release; tot dan blijft het hoofdmanifest op de gepinde release 0.1.1.
+
 - **Ondertitels doorzoeken met tijdcode en herkomst "machinevertaling" (B07-004, Δ-ZK-1, ADR-0023).** Met de scope
   `transcripts.read` leest de Jellyfin-adapter de bestaande externe tekstondertitels van een item
   (`GET /Videos/{id}/{id}/Subtitles/{index}/Stream.json`, alleen lezen; ingebedde en beeldondertitels niet). Een

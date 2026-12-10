@@ -12,14 +12,15 @@ geen docker compose, geen terminal, geen wachtwoorden, geen verplichte omgevings
 > voorbeelden.
 
 > **Nog geen release.** Er is nog geen gepubliceerde mt-image met digest. Tot die er is, kun je deze app niet volgens
-> het platformbeleid installeren (vaste tag + digest, contract §9). De tag hieronder krijgt de digest bij de release.
+> het platformbeleid installeren (vaste tag + digest, contract §9). De tag hieronder krijgt de digest bij de release
+> (`release/mt-digests.json`).
 
 ## Wat je nodig hebt
 
 | Wat | Waarde |
 |---|---|
 | Image | `ghcr.io/lvos04/mt` |
-| Tag | `0.1.0@sha256:<digest uit de release>`; nooit `latest` |
+| Tag | `0.2.0@sha256:<digest uit de release>`; nooit `latest` |
 | Poort | container `30470` → host `30470` (voorstel; de Hub controleert vooraf op conflicten) |
 | Opslag | één kleine dataset → `/appdata` (alleen het API-geheim) |
 | Omgevingsvariabelen | geen |
@@ -44,7 +45,7 @@ raakt de app niet aan.
 |---|---|---|
 | Application Name | | `mt` |
 | Image Configuration | Repository | `ghcr.io/lvos04/mt` |
-| | Tag | `0.1.0@sha256:<digest uit de release>` |
+| | Tag | `0.2.0@sha256:<digest uit de release>` |
 | | Pull Policy | *Pull the image if it is not already present on host* |
 | Container Configuration | Entrypoint / Command | beide leeg laten |
 | | Timezone | jouw tijdzone |

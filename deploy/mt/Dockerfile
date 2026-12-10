@@ -33,7 +33,7 @@ RUN --mount=type=secret,id=ca_bundle,required=false \
 
 # ---------------------------------------------------------------- runtime
 FROM ${PYTHON_IMAGE}
-ARG VERSION=0.1.0
+ARG VERSION=0.2.0
 LABEL org.opencontainers.image.title="mt" \
       org.opencontainers.image.description="Vertaalapp mt: OPUS-MT en-nl via CTranslate2 (CPU), optioneel en standaard uit" \
       org.opencontainers.image.source="https://github.com/lvos04/zoeken-en-persoonlijke-ai" \
