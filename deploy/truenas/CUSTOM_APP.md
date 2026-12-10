@@ -46,7 +46,7 @@ en van zijn eigen submappen (`postgres`, `secrets`, `backups`). Shares onder `/b
 |---|---|---|
 | Application Name | | `zoeken-en-persoonlijke-ai` |
 | Image Configuration | Repository | `ghcr.io/lvos04/zoeken-en-persoonlijke-ai` |
-| | Tag | `0.1.1@sha256:3c385eed778a0d09bdfab1f42ff4b9bca0bd0a4edf885f98f9789ea33f347892` |
+| | Tag | `0.2.0@sha256:a70734c25f2a1198e7aca117c030ebf84c92f2d0569aae5502e694c1583d4ab4` |
 | | Pull Policy | *Pull the image if it is not already present on host* |
 | Container Configuration | Entrypoint / Command | beide leeg laten |
 | | Timezone | jouw tijdzone |
@@ -71,18 +71,18 @@ en van zijn eigen submappen (`postgres`, `secrets`, `backups`). Shares onder `/b
 
 ### Tag met digest
 
-De waarde in het formulier hierboven hoort bij release `0.1.1`. Voor een volgende release vind je de velden `tag`
+De waarde in het formulier hierboven hoort bij release `0.2.0`. Voor een volgende release vind je de velden `tag`
 en `digest` in de releasebijlage `digests.json` (tijdens de bouw `release/digests.json`). Vul beide waarden in bij
 **Tag**, met een `@` ertussen. De digest verwijst naar dezelfde image, ook als de versietag later wordt verplaatst.
 
 > **NIET GEVALIDEERD (echte NAS):** of het TrueNAS-formulier een tag met `@` accepteert en of TrueNAS daarmee nog
 > updates herkent, is niet op een echte NAS getest (contract 1.3 §2.2). Weigert het formulier de tag bij handmatige
-> installatie, stop dan en meld de weigering. De terugval op alleen de versie (`0.1.1`) vereist dat het platform de
+> installatie, stop dan en meld de weigering. De terugval op alleen de versie (`0.2.0`) vereist dat het platform de
 > digest na installatie via de TrueNAS-API terugleest en bij een afwijking stopt.
 
 ### Image ophalen (publiek; registry-login alleen als terugval)
 
-GHCR levert de image van release `0.1.1` zonder registry-login. Geeft GHCR bij een privépakket `denied`, stel dan
+GHCR levert de image van release `0.2.0` zonder registry-login. Geeft GHCR bij een privépakket `denied`, stel dan
 als terugval in TrueNAS (**Apps** → **Configuration** → **Manage Container Image Registries**) een registry `ghcr.io`
 in met een token dat alleen pakketten mag **lezen**. Dat token is een geheim van jou in TrueNAS: nooit in dit formulier, een
 omgevingsvariabele, een manifest of een repo. Het gedrag van TrueNAS met GHCR-tokens is **NIET GEVALIDEERD**.

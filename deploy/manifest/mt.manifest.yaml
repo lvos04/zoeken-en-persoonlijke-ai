@@ -2,10 +2,8 @@
 # (vertaling en->nl, S-P5-103, B03-044). Standaard uit, geen uitgaand verkeer, geen GPU. Installatie uitsluitend als
 # standaard TrueNAS Custom App (deploy/mt/CUSTOM_APP.md); nooit compose/YAML. Geen omgevingsvariabelen, geen HUB_*,
 # geen geheimen: het API-geheim maakt de app zelf aan in /appdata/secrets/mt_api_key.
-# OPEN (S-P5-103): image.digest is null tot de eerste release van de mt-image (v0.2.0, release/mt-digests.json); tot
-# dan geeft de validator met model_app-regels (appstore-en-fork na dec0f37) model_app_digest_ontbreekt. De gepinde
-# validator in de CI kent het model_app-blok nog niet; het ophogen van die pin is een orchestratiestap (skill
-# contractkopie-pins). Zie deploy/mt/CUSTOM_APP.md en het rapport van S-P5-103.
+# De digest van release v0.2.0 is de SHA-256 van de OCI-image-index die GHCR levert voor ghcr.io/lvos04/mt:0.2.0
+# (releasebijlage mt-digests.json). Zie deploy/mt/CUSTOM_APP.md.
 manifest_version: "1"
 app_id: mt
 name: Vertaling (mt)
@@ -20,7 +18,7 @@ install:
 image:
   repository: ghcr.io/lvos04/mt
   tag: "0.2.0"
-  digest: null
+  digest: "sha256:8f46bbc24e25928d41d6f997de93c55e08c454824338016b18229fb5d587212a"
 custom_app:
   storage:
     - name: appdata

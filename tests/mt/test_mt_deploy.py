@@ -76,7 +76,7 @@ def test_manifest_model_app_standaard_uit_zonder_egress_en_zonder_gpu() -> None:
     assert next(p for p in m["parameters"] if p["name"] == "host_port")["default"] == 30470
     assert m["network"]["host_network"] is False and m["healthcheck"]["monitor"]["pad"] == "/readyz"
     assert m["image"]["repository"] == "ghcr.io/lvos04/mt" and m["image"]["tag"] == m["version"] != "latest"
-    # eerlijk: nog geen release, dus nog geen digest (zie test_manifest_strict_met_de_validator)
+    # digest is null vóór een release en daarna gepind (zie test_manifest_strict_met_de_validator)
     assert m["image"]["digest"] is None or re.fullmatch(r"sha256:[0-9a-f]{64}", m["image"]["digest"])
     assert "HUB_" not in yaml.safe_dump(m)  # alleen het commentaar noemt HUB_*
 

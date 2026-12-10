@@ -1,6 +1,6 @@
 # Manifest (manifeststandaard v1 van appstore-en-fork, platformcontract 1.3 §9) van zoeken-en-persoonlijke-ai.
 # Installatie uitsluitend als standaard TrueNAS Custom App (één image + formulierwaarden); nooit compose/YAML.
-# De digest van release v0.1.1 is de SHA-256 van de onbewerkte OCI-image-index die GHCR anoniem levert voor tag 0.1.1.
+# De digest van release v0.2.0 is de SHA-256 van de onbewerkte OCI-image-index die GHCR anoniem levert voor tag 0.2.0.
 # Zonder digest blokkeert de vertaling met digest_not_pinned.
 # De vertaling naar het formulier zet de tag als '<tag>@<digest>' (§2.2; of het formulier '@' accepteert is NIET
 # GEVALIDEERD op een echte NAS). Geen HUB_* in parameters of env: HUB_URL, HUB_ENROLLMENT_TOKEN en HUB_KEY_FINGERPRINT
@@ -22,13 +22,13 @@ description_nl: >-
   met toestemming van de eigenaar, gebruikers-ACL vóór ranking en opschonen bij intrekking. Ingebouwde PostgreSQL 16
   met pgvector. Spraak/persoonlijke AI (B15) volgt; STT/TTS/LLM worden aparte optionele apps (standaard uit).
   API-dienst met alleen een kleine Nederlandse statuspagina; alle schermen staan in de Hub-UI.
-version: "0.1.1"
+version: "0.2.0"
 install:
   method: custom_app
 image:
   repository: ghcr.io/lvos04/zoeken-en-persoonlijke-ai
-  tag: "0.1.1"
-  digest: "sha256:3c385eed778a0d09bdfab1f42ff4b9bca0bd0a4edf885f98f9789ea33f347892"
+  tag: "0.2.0"
+  digest: "sha256:a70734c25f2a1198e7aca117c030ebf84c92f2d0569aae5502e694c1583d4ab4"
 custom_app:
   storage:
     - name: appdata
