@@ -468,5 +468,35 @@
   "opmerking": "Alleen het deel van de mt-app: artefact met een verkeerde sha256 houdt de app niet-ready, geen of een fout geheim geeft 401, een te groot verzoek geeft 413 vóór auth (ook chunked; een ongeldige of negatieve chunkgrootte geeft direct 400 zonder de body te lezen), geen geheim en geen tekst in de log. Het deel van jelly-leon (TranslationEnabled, EngineUrl, rollen, Hub-JWT, ondertitelinhoud) valt buiten deze stap. De Excel-rij van JLT-27 is niet overgenomen in EXCEL_TAKEN.json: alleen B-ID's moeten daar staan.",
   "repo": "zoeken-en-persoonlijke-ai",
   "bijgewerkt": "2026-12-09"
+ },
+ {
+  "id": "I14-14-05",
+  "status": "Geblokkeerd",
+  "validatie": "NIET GEVALIDEERD (echte NAS)",
+  "bewijs": "S-P5-900 dekkingscontrole; besluit BG-06 'voorlopig geen embeddings' (STAPPEN_P5.md, S-P5-14 bouwpunt 4: budget per run en per nacht met pauzeschakelaar); docs/adr/ADR-0024-portabiliteit-privacyrapport-en-herindexeren-na-herstel.md (modelwissel niet gebouwd, BG-06/S-P5-14); apps/api/tests/integration/test_b07_001_consent.py::test_acl_applied_before_ranking (zonder embeddingbron geeft mode=semantic 501)",
+  "blokkade": "Geblokkeerd: besluit BG-06 (embeddings uit); S-P5-14 vervallen. NIET GEVALIDEERD (echte NAS): CPU/GPU-budget en geen streamstotter door indexeren niet gemeten op de NAS.",
+  "opmerking": "Er is geen embeddingbron, dus ook geen embeddingbudget (maximum fragmenten per run en per nacht, pauzeschakelaar) gebouwd. Het full-text indexeren loopt in kleine, hervatbare batches binnen een tijdsbudget per workerronde (ingest_step_budget_s, ADR-0018); dat is geen bewijs voor deze rij. Komt terug als BG-06 embeddings toestaat.",
+  "repo": "zoeken-en-persoonlijke-ai",
+  "bijgewerkt": "2026-12-10"
+ },
+ {
+  "id": "I25-25-04",
+  "status": "Geblokkeerd",
+  "validatie": "NIET GEVALIDEERD (echte NAS)",
+  "bewijs": "S-P5-900 dekkingscontrole; besluit BG-06 'voorlopig geen embeddings' (STAPPEN_P5.md, S-P5-14 'Vooraf': mode=semantic en mode=hybrid blijven 501 en I25-25-04 gaat naar Geblokkeerd); apps/api/tests/integration/test_b07_001_consent.py::test_acl_applied_before_ranking (mode=semantic geeft 501)",
+  "blokkade": "Geblokkeerd: besluit BG-06 (embeddings uit); S-P5-14 vervallen. NIET GEVALIDEERD (echte NAS): optionele embeddings met een lokaal model binnen het resourcebudget niet geïnstalleerd en niet gemeten.",
+  "opmerking": "Semantisch en hybride zoeken zijn niet gebouwd: GET /search/v1/search met mode=semantic of mode=hybrid geeft 501. Full-text zoeken met ACL (I25-25-03) werkt. Komt terug als BG-06 embeddings toestaat.",
+  "repo": "zoeken-en-persoonlijke-ai",
+  "bijgewerkt": "2026-12-10"
+ },
+ {
+  "id": "EX21",
+  "status": "Bezig",
+  "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
+  "bewijs": "commit b984088 (S-P5-18, ADR-0022); apps/api/tests/integration/test_b07_005_qa.py::test_external_model_address_is_refused; apps/api/tests/integration/test_b07_005_qa.py::test_external_or_invalid_model_addresses_are_refused; apps/api/tests/integration/test_b07_005_qa.py::test_external_processing_gives_501; apps/api/tests/integration/test_b07_005_qa.py::test_without_model_passages_come_and_answer_is_capability_unavailable",
+  "blokkade": "NIET GEVALIDEERD (echte NAS): een echte lokale taalmodel-app op de NAS. NIET GEVALIDEERD (account): geen echte betaalde aanbieder of tegoed; bewaking 'geen betaalde overschrijding' in productie niet getest.",
+  "opmerking": "Alleen het deel van S-P5-18 voor deze dienst: geen betaalde API. Een extern modeladres wordt geweigerd (antwoord 'geweigerd', reden extern_modeladres, nul verzoeken naar het model en de Hub), processing=external geeft 501 ai.external en zonder lokale taalmodel-app komen alleen de passages. Niet uitgevoerd in deze repo: lege inbegrepen credits simuleren met stoppende cloudcalls (die rij staat in ai-server-manager).",
+  "repo": "zoeken-en-persoonlijke-ai",
+  "bijgewerkt": "2026-12-10"
  }
 ]
