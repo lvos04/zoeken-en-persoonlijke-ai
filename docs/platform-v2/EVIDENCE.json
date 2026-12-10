@@ -134,10 +134,10 @@
   "status": "Bezig",
   "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS)",
   "bewijs": "commit db0810f, e8adee6, 502555c, 4bd082b, ebeeca0; apps/api/tests/integration/test_b07_001_consent.py::test_acl_applied_before_ranking; apps/api/tests/unit/test_models_and_vector.py::test_embedding_has_model_and_dimension_metadata; commit b85e353, 0d43772, 3fba0e6, 08e8cc0 (review P0); apps/api/tests/integration/test_review_p0_qa.py::test_vector_index_acl_b07_003",
-  "blokkade": "NAS-versie (D01) en appimage-digest op de NAS onbekend.",
+  "blokkade": "NIET GEVALIDEERD (echte NAS): NAS-versie (D01) en appimage-digest op de NAS onbekend.",
   "opmerking": "ACL per bron + embeddings met model/versie/dimensie; retentie-tabel met privacyvriendelijke standaarden. Rest naast de NAS-test nog bouwwerk: het image- en manifestdeel (S-P5-23, zoeken-en-persoonlijke-ai), de controlelijst I14 (S-P5-85, jelly-leon-platform) en de eerste release v0.1.0 met de image-digest (S-P6-06; gemeten 2026-11-12: geen release en geen tag in lvos04/zoeken-en-persoonlijke-ai, manifest image.digest null met de geaccepteerde bevinding digest_pending_release).",
   "repo": "zoeken-en-persoonlijke-ai",
-  "bijgewerkt": "2026-11-12"
+  "bijgewerkt": "2026-12-10"
  },
  {
   "id": "I14-14-02",
@@ -353,11 +353,11 @@
   "id": "C1.3-ZPA-12",
   "status": "Bezig",
   "validatie": "Unit-getest",
-  "bewijs": "apps/api/tests/unit/test_contract_kopie.py controleert de contractstand. PLATFORM_CONTRACTEN.md heeft SHA-256 5dbb601184f58d9f3af0cd76b1b23f516454768ec17ca70b26cfc00ee6631102 (aanvulling M2). Daarvoor e3a8f6cdd11e6460708fdfae5fd6c44da05f62a8670bfebce951824d6aa46c0a (M1 en M3). Eerder bewijs: commit 0306c98; apps/api/tests/unit/test_contract_kopie.py::test_kopie_heeft_de_vastgelegde_sha256; apps/api/tests/unit/test_contract_kopie.py::test_geen_drift_met_de_bron_op_de_bron_commit; apps/api/tests/unit/test_evidence_contract.py::test_niet_gevalideerd_in_blokkade_staat_ook_in_validatie; GitHub Actions ci run 42783664084 (commit 49988db) groen: python 729 geslaagd (0 overgeslagen; referentie-renderer en drift tegen de bron verplicht) + E2E 7, contractdrift 7 en Peil-drift 12, statuspagina-ui renderer 192/0 en echte dienst 208/0, image rooktest 58/58; de run daarvoor (42782974064) faalde op 2 tests die de tijd zonder ' UTC' verwachtten, hersteld in 49988db",
+  "bewijs": "apps/api/tests/unit/test_contract_kopie.py controleert de contractstand. Contract 1.4 (G-35, 2026-12-10): PLATFORM_CONTRACTEN.md heeft SHA-256 bdf7c0db1427988625d4f89861c96d92918142ce022102139a6945adb8f96c38 en CONTRACT_1.4_CONFORMITEIT.md 416fc2f6312eaa34c5e5d06d9ea2a0ff22ac92cb47759d4d5a35c3f20377bd22, bron ai-server-manager@59e30bf8adae4b8fb97fca3d98ae234c9efb7a0d. Daarvoor 5dbb601184f58d9f3af0cd76b1b23f516454768ec17ca70b26cfc00ee6631102 (aanvulling M2). Daarvoor e3a8f6cdd11e6460708fdfae5fd6c44da05f62a8670bfebce951824d6aa46c0a (M1 en M3). Eerder bewijs: commit 0306c98; apps/api/tests/unit/test_contract_kopie.py::test_kopie_heeft_de_vastgelegde_sha256; apps/api/tests/unit/test_contract_kopie.py::test_geen_drift_met_de_bron_op_de_bron_commit; apps/api/tests/unit/test_evidence_contract.py::test_niet_gevalideerd_in_blokkade_staat_ook_in_validatie; GitHub Actions ci run 42783664084 (commit 49988db) groen: python 729 geslaagd (0 overgeslagen; referentie-renderer en drift tegen de bron verplicht) + E2E 7, contractdrift 7 en Peil-drift 12, statuspagina-ui renderer 192/0 en echte dienst 208/0, image rooktest 58/58; de run daarvoor (42782974064) faalde op 2 tests die de tijd zonder ' UTC' verwachtten, hersteld in 49988db",
   "blokkade": "",
   "opmerking": "Contract 1.3, aanvulling M2. Bron ai-server-manager@d392f5277490ba391c346b4b72e7f7a6d9546bc0. Daarvoor aanvulling M1 en M3, bron ai-server-manager@bc1746e88e7b742fa8dae270ef94c34cbbc3fc4a. De bouw en de acceptatie van uitvoerbare appplannen volgen afzonderlijk. Eerdere stand: kopie aanvulling C-12, bron e88a290. Kopie van ai-server-manager@e88a290; EVIDENCE-test volgt §11 van 1.3 (vond de inconsistente regel B07-003).",
   "repo": "zoeken-en-persoonlijke-ai",
-  "bijgewerkt": "2026-11-21"
+  "bijgewerkt": "2026-12-10"
  },
  {
   "id": "C1.3-ZPA-13",

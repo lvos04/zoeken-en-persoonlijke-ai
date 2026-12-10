@@ -1,13 +1,14 @@
 # Platformcontracten — TrueNAS Home Platform V2 (bouwcontract voor alle repos)
 
-Versie: `contracts 1.3` · Peildatum 2026-11-10 · Eigenaar: `lvos04/ai-server-manager` (bron van waarheid).
+Versie: `contracts 1.4` · Peildatum 2026-11-27 · Eigenaar: `lvos04/ai-server-manager` (bron van waarheid).
 
 - **Kopieën:** elke repo heeft in `docs/platform-v2/` een **byte-gelijke** kopie van dit bestand en van
-  `CONTRACT_1.3_CONFORMITEIT.md`, met een drifttest die de sha256 van beide tegen de bron (vaste bron-commit) controleert.
+  `CONTRACT_1.4_CONFORMITEIT.md`, met een drifttest die de sha256 van beide tegen de bron (vaste bron-commit) controleert.
   Een repo past een kopie nooit aan, ook niet om een link te repareren; een nieuwe kopie overnemen is een stap van de
   orkestratie. Bij verschil wint deze repo.
 - **Verwijzingen** naar bestanden in deze repo staan als tekst `ai-server-manager:<pad>` (of als absolute GitHub-URL),
-  nooit als relatieve link: in een kopie zou zo'n link kapot zijn. `CONTRACT_1.3_CONFORMITEIT.md` staat in dezelfde map.
+  nooit als relatieve link: in een kopie zou zo'n link kapot zijn. De conformiteitslijsten staan in dezelfde map.
+- De toevoeging in 1.4 staat in `CONTRACT_1.4_CONFORMITEIT.md`. De bestaande afspraken van 1.3 blijven van kracht.
 - **Wat elke repo moet veranderen** om aan 1.3 te voldoen, met bestanden en moment (NU of een latere fase):
   `CONTRACT_1.3_CONFORMITEIT.md`. Keuzes en motivering: `ai-server-manager:docs/adr/ADR-0027-contract-1-3.md` (1.3),
   `ai-server-manager:docs/adr/ADR-0028-review-contract-1-3.md` (correcties uit de review van 1.3),
@@ -22,6 +23,15 @@ Versie: `contracts 1.3` · Peildatum 2026-11-10 · Eigenaar: `lvos04/ai-server-m
   Het zegt **niets** over de echte NAS: alle NAS-gegevens (D01–D18) zijn onbekend tot de gebruiker ze in de
   onboarding-wizard invult of de wizard ze via de TrueNAS-API meet. Voorbeeldwaarden (IP-adressen, poolnamen zoals in
   oude installatiedocs, versies, GPU-modellen) zijn nooit echte waarden.
+
+## Wijzigingslog 1.3 → 1.4 (2026-11-27)
+
+De beheerder kan één bevestigde MediaGuard-installatie leesrecht op de poolstatus geven (§4.4, keuze A).
+Deze toevoeging gebruikt de bestaande adapterkoppeling van §2.3. Voor de dagplanner krijgt de gekoppelde dienst
+home-control-hub daarnaast het vaste leesrecht `werklast.lezen` op NAS-belasting en AV1-encodeerstatus (§4.4).
+
+Aanvulling 2026-11-28 (S-P5-02, Δ-CONTRACT-MODEL en Δ-CONTRACT-MT). §1.1 legt BG-06, BG-18 en Z-16 vast.
+§2 wijst de vier optionele apps, hun upstream-images en de eigenaar van de vertaalapp aan.
 
 ## Wijzigingslog 1.2 → 1.3 (2026-11-10)
 
@@ -302,9 +312,9 @@ R12. Executor: "live geverifieerde schrijfkey" betekent tegen het bij de eerste 
   geen betaalde API-overage (Claude alleen binnen inbegrepen credits, harde stop op 0 overage).
 - **Lokale modellen** (Ollama-LLM, faster-whisper STT, Piper TTS, lokaal embeddingmodel, vertaalmotor `mt`) zijn
   **optionele apps, standaard uit**, elk een eigen app buiten de images van de afnemers:
-  - **één producent per modelsoort:** één spraakherkenning voor B03-008, B07-004, F4 (taal) en F6 (transcripten); één
-    embeddingproducent. Tot besluit BG-06 blijft de bestaande producent de enige (zoeken-en-persoonlijke-ai maakt de
-    embeddings; Jelly Leon niet) en komt er geen tweede;
+  - **één producent per modelsoort.** Jelly Leon is de enige spraakproducent. Alleen Jelly Leon gebruikt `stt`
+    voor B03-008, B07-004, F4 (taal) en F6 (transcripten). Zoeken leest de uitkomst van Jelly Leon.
+    Voorlopig zijn er geen embeddings. Bij latere activering maakt alleen Jelly Leon ze en leest zoeken ze (§1.1).
   - model-apps draaien **standaard zonder GPU**; een GPU alleen na een D08-meting van de render-node, en nooit op de GPU
     die D08/BG-27 toewijst aan MediaGuard-AV1 of live-transcodes. Dit contract noemt geen GPU-modellen als feit over de
     NAS; welke GPU's er zijn, meet D08. Geen torch, transformers of ctranslate2 in de jelly-leon-image;
@@ -332,6 +342,9 @@ R12. Executor: "live geverifieerde schrijfkey" betekent tegen het bij de eerste 
 | 8 | Licentie van de eigen repos: **GPL-3.0** (volledige tekst in `LICENSE`). Forks houden hun upstream-licentie (jelly-leon en jelly-leon-web GPL-2.0, jelly-leon-clients per subtree); upstream-credits blijven. (2026-11-09) | §10 (`LICENSE`). Ook de nieuwe MediaGuard-repo. |
 | 9 | **Emby** is de huidige mediaserver van de gebruiker; de kijkgeschiedenis staat daar. Emby blijft de terugval tot de gebruiker hem zelf verwijdert. **HARDE EIS:** alle kijkgeschiedenis en de MediaGuard-voortgang blijven altijd beschikbaar. MediaGuard volgt Emby én Jelly Leon tegelijk. BG-01: Jelly Leon 12.x via `Authorization: MediaBrowser Token=…`, legacy-auth blijft uit. (2026-11-09) | §2.3 (rij Emby, regels 2, 3, 7, 8). Bron: `ai-server-manager:docs/adr/ADR-0020-kijkgeschiedenis-altijd-beschikbaar-en-emby-overname.md`, B03 §10.9. |
 | D10 | Bestaande mini-pc: videoapp/andere projecten, **geen** Home Hub-diensten. | Status **Ingevuld** (vast besluit); niets van het platform wordt op de mini-pc gepland. |
+| BG-06 | Aparte optionele vertaalapp. Jelly Leon is de enige spraakproducent. Embeddings staan uit. (2026-11-27) | §1 en §2. Afnemers delen de resultaten van Jelly Leon. Bij uitval blijft de klassieke route beschikbaar. |
+| BG-18 | Lokale vertaling van Engels naar Nederlands via CTranslate2 met het gekozen CC-BY-4.0-artefact in de image. (2026-11-27) | `mt` staat standaard uit. De experimentele taalmodelroute vereist een gemeten budget en een Apache-2.0- of MIT-licentie. |
+| Z-16 | Eigenaar van de vertaalapp is `zoeken-en-persoonlijke-ai`, met vaste `app_id` `mt`. (2026-11-27) | §2. De vertaalapp krijgt een eigen image met het vooraf omgezette artefact. |
 
 ### 1.2 Open besluiten (tot het besluit geldt de veiligste stand)
 
@@ -339,7 +352,6 @@ R12. Executor: "live geverifieerde schrijfkey" betekent tegen het bij de eerste 
 |---|---|---|
 | BG-05: mag de Hub MediaGuard laten zoeken of herstellen (met goedkeuring per actie)? (vóór golf 3) | §2.3 regel 3, §8 | geen MediaGuard-acties via de Hub of Jelly Leon; alleen deeplinks (`handmatig_in_mediaguard`) |
 | BG-04: eigen MediaGuard-sleutel (viewer) in Jelly Leon? (vóór golf 1) | §2.3 regel 2 | geen sleutel in Jelly Leon; MediaGuard-status daar `onbekend` |
-| BG-06/BG-18: welke app levert spraak en embeddings, en in welke repo komt `mt`? (vóór P5) | §1, §2 | geen tweede producent; `mt` wordt niet gebouwd |
 | `100.64.0.0/10` (Tailscale/CGNAT) toestaan voor de noodlogin? | §4.1 | niet toegestaan |
 | Bevestiging van de Android-ID's (bron: alleen de bouwopdracht) en van de Swiftfin-bundle-id | §1.1 besluit 1 | ID's gebouwd, niet verspreid; geen Apple-registratie |
 | GHCR-pakket van MediaGuard koppelen aan de nieuwe publieke repo | §1.1 besluit 3 | geen nieuwe MediaGuard-release |
@@ -353,7 +365,7 @@ of — na onboarding — door de Hub gekozen via de datasetkiezer). Apps zitten 
 bereiken elkaar via `http://<NAS-adres>:<hostpoort>` uit het dienstenregister van de Hub. Het NAS-adres komt uit de wizard
 (D03) of wordt door de wizard gemeten en door de gebruiker bevestigd; nooit aangenomen.
 
-| Repo | Custom App-naam | Image (GHCR, exacte versie) | Containerpoort | Hostpoort (voorstel, wijzigbaar) |
+| Repo | Custom App-naam | Image | Containerpoort | Hostpoort (voorstel, wijzigbaar) |
 |---|---|---|---|---|
 | ai-server-manager | `ai-server-manager` (Hub: web-UI + API + worker + AI-runner + PostgreSQL) | `ghcr.io/lvos04/ai-server-manager` | 30400 | 30400 |
 | ai-server-manager | `ai-server-manager-executor` (enige met TrueNAS-schrijfkey) | `ghcr.io/lvos04/ai-server-manager-executor` | 30410 | 30410 |
@@ -362,8 +374,20 @@ bereiken elkaar via `http://<NAS-adres>:<hostpoort>` uit het dienstenregister va
 | jelly-leon-platform | `jelly-leon-platform` (lifecycle) | `ghcr.io/lvos04/jelly-leon-platform` | 30440 | 30440 |
 | zoeken-en-persoonlijke-ai | `zoeken-en-persoonlijke-ai` (PostgreSQL + pgvector ingebouwd) | `ghcr.io/lvos04/zoeken-en-persoonlijke-ai` | 30450 | 30450 |
 | jelly-leon(+web) | `jelly-leon` (server incl. web-client) | `ghcr.io/lvos04/jelly-leon` | 8096 | 30460 |
-| optioneel (standaard uit) | `stt` (faster-whisper), `tts` (Piper), `ollama` | gepinde upstream images | per image | voorstel bij installatie |
-| open (BG-06/BG-18) | `mt` (vertaalmotor, OPUS-MT via CTranslate2; optioneel, standaard uit) | eigen gepinde image; het model wordt eenmalig buiten de NAS omgezet, met herkomst (revisie, converterversie, commando) en sha256 | per image | voorstel bij installatie |
+| optioneel (standaard uit) | `stt` (spraakherkenning voor Jelly Leon) | `docker.io/rhasspy/wyoming-whisper:3.9.1@sha256:ac3fdbdb4d6d7c5899634a63cfe4bac78634d27c7a1b061b2bb5d8f1054853b5` | 10300 | 10300 |
+| optioneel (standaard uit) | `tts` (spraakuitvoer) | `docker.io/rhasspy/wyoming-piper:2.5.4@sha256:333622ab9e4bcd00c80a37219b90a1a9d6aa3fd1ad34e0a6e3bddd36ee999efd` | 10200 | 10200 |
+| optioneel (standaard uit) | `ollama` (experimentele taalmodelroute) | `docker.io/ollama/ollama:0.40.19@sha256:7e8c7ba387b11b09dcce1eff1118b1ab433564ed263434a7730c209f2ee346f4` | 11434 | 11434 |
+| zoeken-en-persoonlijke-ai | `mt` (vertaling, standaard uit) | `ghcr.io/lvos04/mt`, gebouwd op `docker.io/library/python:3.12.16-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64` | 30470 | 30470 |
+
+De vier upstream-digests zijn op 2026-11-28 gemeten over de volledige manifestindex van de exacte tag. Elke index
+bevat `linux/amd64`. Opnieuw meten kan met `skopeo inspect --raw docker://<naam>:<tag>` en de SHA-256 van de
+ontvangen bytes. De opgegeven poorten van `stt` en `tts` spreken Wyoming over TCP. `ollama` gebruikt HTTP.
+Alle vier de manifesten beginnen met `gpu: none`. De adres- en geheimregels van §1 gelden voor elke afnemer.
+
+Voor `mt` is de digest in de tabel die van de CPU-bouwbasis. S-P5-103 bouwt de eigen app met het eenmalig buiten de
+NAS omgezette artefact en legt revisie, converterversie, commando, SHA-256 en naamsvermelding vast. S-P5-86 gebruikt
+de exacte releasetag en digest van die eigen app zodra die gemeten zijn. De voorgestelde poort 30470 voor `mt` volgt
+op de reeks 30400–30460 in de tabel. De Hub controleert de gekozen hostpoort bij installatie.
 
 Bestaande apps staan in §2.3 (eigen poorten). De Custom App-naam in deze tabel is ook de **vaste `app_id`** van de
 dienst: een constante in de image, gebruikt bij enrollment (§3.3) en als JWT-`aud` (§4). Kiest de gebruiker bij een
@@ -482,6 +506,7 @@ Regels:
    (vault, §3.10). Per app:
    - MediaGuard: bestaande `X-Api-Key`, sleutel `hub` met rol **viewer** voor het read-model; operator-rechten (alleen
      noodstop aan, één herzoek) pas nadat sleutels scopes hebben (P3-02).
+     Voor de omgekeerde leesrichting kan de beheerder het afzonderlijke poolleesrecht van §4.4 toekennen.
    - **MediaGuard volgt meerdere mediaservers tegelijk** (Δ-MG-DUAL en Δ-MG-AUTH; exitcriterium van P4-0): elke ingestelde
      mediaserver (Emby én Jelly Leon) wordt gevolgd; kijkpauze zodra iemand op één ervan kijkt; afspeeltest en
      NL-ondertitels per server. Authenticatie **per server**: Emby `X-Emby-Token`; Jelly Leon 12.x
@@ -1030,9 +1055,76 @@ het token zonder herinstallatie roteren of intrekken (§3.8).
   | `inventaris.lezen` | `GET /api/v1/apps`, `GET /api/v1/apps/{id}` (gepagineerd over een momentopname, §5) | appstore-en-fork, jelly-leon-platform |
   | `catalogus.lezen` | `GET /api/v1/catalog/availability` (M3) | home-control-hub, jelly-leon-platform |
   | `besluiten.lezen` | `GET /connector/v1/items?type=decision` van de Hub | standaard **geen**; alleen een dienst die een besluit aantoonbaar nodig heeft (lijst per besluittype, met ADR) |
+  | `poolstatus.lezen` | `GET /api/v1/inventory/pools` | uitsluitend de expliciet gemachtigde MediaGuard-adapterkoppeling |
+  | `werklast.lezen` | `GET /api/v1/observability/nas`, `GET /api/v1/metrics/series`, `GET /api/v1/metrics/query`, `GET /api/v1/adapterkoppelingen/{link_id}/mediaguard` | uitsluitend de actief ingeschreven home-control-hub |
 
   Andere connector-itemtypes van de Hub (zoals `backup.self`) zijn alleen voor gebruikers (`viewer`+), niet voor diensten,
   tot een scope is vastgelegd.
+
+#### Poolstatus voor MediaGuard (1.4)
+
+Een beheerder kiest de bevestigde installatie onder **Instellingen → Diensten → Bestaande apps → MediaGuard**.
+**Poolleesrecht toekennen** maakt een afzonderlijk, willekeurig token voor deze koppeling. Bestaande koppelingen
+beginnen zonder dit recht. De algemene dienstregistratie, de teruglink en de sleutel waarmee de Hub MediaGuard leest,
+verlenen dit recht niet.
+
+- **Beheer.** `PUT /api/v1/adapterkoppelingen/{link_id}/poolleesrecht` met beheerderssessie, `X-CSRF-Token`,
+  `Idempotency-Key` (UUID), `Content-Type: application/json` en `{"ingeschakeld":true}` geeft het token uit of vervangt
+  het. `If-Match` met de ETag van de koppeling beschermt tegen een gelijktijdige wijziging. Bij HTTP 200 bevat de
+  eerste afgifte `pool_token`. Ook bij herhaling met dezelfde idempotentiesleutel is alleen de bevestiging opvraagbaar.
+  De beheerder draagt het token eenmalig over aan dezelfde MediaGuard-installatie. De Hub bewaart de SHA-256.
+  `{"ingeschakeld":false}`, wijzigen of verwijderen van de adapterkoppeling maakt het token direct ongeldig.
+- **Aanvraag.** MediaGuard doet één `GET /api/v1/inventory/pools` via de bevestigde HTTPS-Hub met
+  `Authorization: Bearer <pool_token>`. `Accept: application/json` is optioneel. Het verzoek heeft geen body,
+  queryparameters, cookie of CSRF-header. Er is geen inschrijving via `services/enroll`. De Hub controleert de
+  adapterbinding bij elke lezing en legt gebruik met scope en koppelings-ID in de audit vast.
+- **Antwoord.** Bij HTTP 200 bevat één antwoord de volledige poolmeting. `kind` is `pools`. Bij `status: ok` bevat
+  `items` per pool uitsluitend `status` en de booleaanse waarde `gezond`. `observed_at` is de UTC-bronmeettijd
+  van de gezamenlijke meting en `geldig_tot` de vervaltijd. Opnieuw ophalen verplaatst deze tijden niet.
+  Bij een ontbrekende, lege, onvolledige, mislukte, toekomstige of verlopen meting is `status: unknown`,
+  `reason_code` geeft de reden, `items` is leeg en `geldig_tot` is null. De laatst bekende brontijd mag meekomen.
+- **Gebruik.** MediaGuard bevestigt de toegang met een geauthenticeerde lezing. Bij gebruik als poolbron vereist het
+  opruimen een volledige, niet-lege meting met elke pool expliciet `ONLINE` én `gezond: true`, een brontijd tot en
+  met nu, maximaal 900 seconden oud en vóór `geldig_tot` (§6.2, §8). Bij twijfel pauzeert het opruimen in platformmodus.
+  HTTP 401 betekent ontbrekende of ongeldige aanmelding. HTTP 403 betekent ontbrekend recht of onbevestigde binding.
+  Het pooltoken geeft geen toegang tot overige beveiligde Hub-routes, inclusief algemene dienstroutes en schrijfoperaties.
+  Een gebruikerssessie met minimaal de rol `viewer` behoudt op dit pad de bestaande inventaris met paginering.
+
+#### Werklast voor home-control-hub (1.4)
+
+De dagplanner (S-P3-320) gebruikt op de bevestigde HTTPS-Hub het bestaande service-token van home-control-hub
+uit §3.6. Stuur voor alle vier de GET-verzoeken `Authorization: Bearer <service_token>`. De header
+`Accept: application/json` is optioneel. De aanvragen hebben geen body, cookie of CSRF-header.
+De Hub bepaalt de scope uit de actieve registratie en controleert het token bij iedere lezing (§3.8).
+Een beheerder kan het UUID `link_id` van de gewenste MediaGuard-installatie in de bestaande
+adapterlijst opzoeken en aan de dagplanner meegeven.
+
+| Aanvraag met `werklast.lezen` | Antwoord voor de dienst |
+|---|---|
+| `GET /api/v1/observability/nas` | `items` bevat de toegestane metingen. `onbekend` noemt elk van de drie metrieken waarvoor een verse, geldige waarde ontbreekt. `ttl_seconden` is de maximale ouderdom van de NAS-meting. |
+| `GET /api/v1/metrics/series` | `items`, `next_cursor` en `observed_at` (tijdstip van de lijst). Optioneel `limit`, `cursor`, `onderwerp_type` of `metriek`, elk hoogstens eenmaal. Alle filters en pagina's werken binnen de witte lijst. |
+| `GET /api/v1/metrics/query?series=<id>` | `series` is een numeriek ID uit de lijst. `reeks` bevat de meting. `van`, `tot`, `resolutie`, `punten` en `afgekapt` beschrijven de opgevraagde historie. Optioneel `van` en `tot` met tijdzone, `resolutie` (auto, ruw, 5m, 1u) en `max_punten` (10–2000). |
+| `GET /api/v1/adapterkoppelingen/{link_id}/mediaguard` | `status`, `observed_at`, `max_age_s` en `banen`. Bij `gemeten` zijn de CPU- en GPU-baan beide aanwezig. Elke baan bevat uitsluitend `lane` (cpu of gpu), `running` (aantal lopende encodes) en `paused` (booleaan). |
+
+De witte lijst bevat `cpu.gebruik` en `geheugen.beschikbaar_pct` voor het onderwerp nas/nas uit TrueNAS
+reporting.realtime of een ingeschakelde Beszel-NAS-bron. `gpu.gebruik` komt van een door die collector
+aan de NAS toegewezen GPU. Alle drie zijn percentages. Een meting bevat uitsluitend `id`, `metriek`,
+`eenheid`, `bron` (truenas.reporting.realtime of beszel), `status`, `laatste_waarde` en de UTC-brontijd
+`observed_at`. Een verlopen, toekomstige of ongeldige laatste waarde geeft `unknown` en null.
+De witte lijst geldt vóór paginering en ook bij rechtstreekse selectie op ID, voor elke resolutie.
+Een onbekend of ontoegankelijk reeks-ID geeft dezelfde 404.
+
+De Hub controleert de gekozen MediaGuard-doelbinding en leest via de kijkerssleutel uitsluitend de identiteit,
+het connector-aanbod en het type `av1_lanes`. De oudste brontijd van de volledige pagina en de twee banen
+bepaalt de geldigheid. De brontermijn is begrensd op 900 seconden (§6.2). Bij ontbrekende, verlopen,
+tegenstrijdige of onbereikbare brongegevens krijgt de planner `onbekend` en `banen: null`.
+De planner leidt een pauzereden uitsluitend uit eigen planregels af.
+
+HTTP 401 duidt op een ontbrekend of ongeldig token, ook na intrekking van de dienst. Een andere dienst krijgt
+403 `scope_ontbreekt`. Een vervallen MediaGuard-doelbinding geeft 403, een ontbrekende MediaGuard-koppeling 404.
+Elke toegelaten dienstlezing krijgt een auditregel met dienstregistratie, scope, actie en trace-ID. Voor een
+reeks of adapter komt daar het betreffende ID bij. De bestaande gebruikersweergaven en de rechten uit §4.4
+blijven beschikbaar volgens hun eigen rol of scope.
 
 #### Catalogusbeschikbaarheid (M3)
 
@@ -1075,6 +1167,11 @@ voor S-P2-050b. Bron op jelly-leon-platform `418c591c4518893b5fa6f00f554cb6a524a
 
 ### 4.5 Sleutelpinning, vingerafdruk en rotatie
 
+- **Verhuizing met de draagbare Hub-bundel (B01-012).** De bestaande identiteitssleutel, JWT-sleutel en
+  policy-sleutel van de Hub gaan mee in de met de wachtzin van de beheerder versleutelde bundel. De herstelde Hub
+  heeft dezelfde sleutelset-vingerafdruk. Elke dienst en adapter staat na herstel op **opnieuw koppelen nodig**.
+  De beheerder bevestigt op de doelhost het nieuwe adres en koppelt elke dienst expliciet volgens §3.6 of §2.3.
+  Pas daarna kan de Hub voor die koppeling diensttokens of dienstsleutels gebruiken. De bron blijft beschikbaar.
 - **Vertrouwensset** van een dienst = de gepinde sleutels uit `hub-link.json` (`pins.jwt` voor JWT's, `pins.policy` voor
   `ExecutionRequest`s). Een JWT met een `kid` buiten de gepinde set → 401 `unknown_key`. Vergelijking op de sleutel
   zelf (`x`), niet alleen op `kid`.
@@ -1702,6 +1799,21 @@ Aanvulling C-12 (blijft 1.3; validator en schema: appstore-en-fork, ADR-0016):
   als verwijzing in `docs` noemt, maakt dat document geen installatie. Zo dwingt
   `jelly-leon-platform:docs/adr/ADR-0027-controlelijsten-bestaande-apps.md` besluit 5 het al af.
 
+Aanvulling E-003 (2026-12-08; blijft 1.4; ADR-0019): **optioneel manifestblok `model_app`** voor de optionele model-apps
+van §1 en §2 (`stt`, `tts`, `ollama`, `mt`). Het blok staat op het topniveau van het manifest naast `install`; het is
+**optioneel** en ontbreekt bij gewone apps, zodat geen bestaand manifest ongeldig wordt. Onbekende sleutels in het blok
+zijn een fout. Velden:
+- `kind` (verplicht binnen `model_app`): precies een van `stt`, `tts`, `llm`, `mt`, `embeddings`. De app `ollama` heeft
+  `kind: llm`; de andere apps hebben hun eigen `app_id` als `kind`. Hooguit **één actieve producent per `kind`** in de
+  catalogus (§1); een tweede manifest met dezelfde `kind` is een fout.
+- `default_enabled` (boolean, verplicht): altijd `false`; model-apps zijn optioneel en standaard uit.
+- `allow_egress` (boolean, verplicht): altijd `false`; de app mag geen uitgaand internetverkeer nodig hebben.
+- `gpu_required` (boolean, standaard `false`): `true` alleen met een geregistreerd besluit (D08, §1 en §9 GPU-regels) in
+  `decisions_required`; zonder dat besluit is het manifest ongeldig.
+Voor elke app met `model_app` geldt bovendien: een vaste versietag (nooit `latest`), een verplichte image-digest
+(`@sha256:...`), en een luisteradres volgens de adresregels van §1 (alleen loopback, RFC 1918 of ULA `fc00::/7`; nooit
+`100.64.0.0/10`). Voorbeeld: `model_app: {kind: stt, default_enabled: false, allow_egress: false, gpu_required: false}`.
+
 Weigeren vóór uitvoering (EX47): compose/YAML-installatie, `privileged`, Docker-socket, hostpad `/`, `/mnt` zonder
 dataset, `/etc`, `/var/run`, `/root`, host network zonder reden, `latest`, ontbrekende digest, GPU zonder D08-meting,
 `HUB_*` als parameter of env, een geheime waarde of accountgegevens (`account_gegevens_verboden`) in een manifest.
@@ -1723,7 +1835,7 @@ deploy/manifest/     <app_id>.manifest.yaml (manifeststandaard §9, install.meth
                      verplichte variabelen; HUB_URL/HUB_ENROLLMENT_TOKEN/HUB_KEY_FINGERPRINT zijn optioneel)
 docs/openapi/        geëxporteerde OpenAPI
 docs/adr/            ADR-0001… (keuzes en waarom)
-docs/platform-v2/    pakketdocs + byte-gelijke kopie van PLATFORM_CONTRACTEN.md en CONTRACT_1.3_CONFORMITEIT.md
+docs/platform-v2/    pakketdocs + byte-gelijke kopie van PLATFORM_CONTRACTEN.md en CONTRACT_1.4_CONFORMITEIT.md
                      (drifttest, kop van dit document) + DELTA_MATRIX.md (bestaande repos) + EVIDENCE.json (§11)
 tests/e2e/           dienst-E2E met simulators (de Hub-simulator volgt §3.3 exact)
 tests/ui/            browsertest (Chromium) van de statuspagina en zijn formulieren, met de negatieve gevallen van §3.7
@@ -1748,7 +1860,8 @@ Elke repo houdt `docs/platform-v2/EVIDENCE.json` bij — een lijst met objecten:
  "blokkade":"","opmerking":"","repo":"ai-server-manager","bijgewerkt":"2026-11-09"}
 ```
 - `id` = exacte ID uit de Excel (`B01-003`, `I23-23-05`, `APP-07`, `EX17`, `JLT-12`, `D04`). Daarnaast mogen
-  **contractpunten** en **reviews** een eigen regel hebben: `C1.3-<code>` met de code uit `CONTRACT_1.3_CONFORMITEIT.md`
+  **contractpunten** en **reviews** een eigen regel hebben: `C1.4-<code>` uit `CONTRACT_1.4_CONFORMITEIT.md`,
+  `C1.3-<code>` met de code uit `CONTRACT_1.3_CONFORMITEIT.md`
   (bv. `C1.3-HCH-01`), `C1.2-<code>` uit de 1.2-lijst (bv. `C1.2-H5`) en `REVIEW-<repo>-<onderwerp>` (bv.
   `REVIEW-zoeken-en-persoonlijke-ai-statuspagina`), met de statussen van het blad Werkpakketten.
   `ai-server-manager/tools/excel/update_excel.py` zet die niet in de bestaande bladen, maar meldt ze in een eigen

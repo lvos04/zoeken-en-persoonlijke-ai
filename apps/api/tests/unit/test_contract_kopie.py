@@ -1,10 +1,12 @@
-"""Contract 1.3 (kop, §10, C1.3-ALG-01/C1.3-ZPA-12): byte-gelijke kopie van het platformcontract en de conformiteitslijst.
+"""Contract 1.4 (kop, §10, C1.4-ALG-01; eerder C1.3-ALG-01/C1.3-ZPA-12): byte-gelijke kopie van het platformcontract en
+de conformiteitslijsten van 1.3 en 1.4.
 
-- ``docs/platform-v2/PLATFORM_CONTRACTEN.md`` en ``docs/platform-v2/CONTRACT_1.3_CONFORMITEIT.md`` zijn byte-gelijk aan
+- ``docs/platform-v2/PLATFORM_CONTRACTEN.md``, ``CONTRACT_1.3_CONFORMITEIT.md`` en ``CONTRACT_1.4_CONFORMITEIT.md`` zijn
+  byte-gelijk aan
   de bron in ``lvos04/ai-server-manager`` op een **vaste bron-commit** (``BRON_COMMIT``). Deze repo past een kopie nooit
   aan; een nieuwe kopie overnemen is een stap van de orkestratie (nieuwe commit + nieuwe sha256 hieronder).
-- **Offline** (elke run): de sha256 van beide kopieën is gelijk aan de vastgelegde waarde; de kop noemt ``contracts 1.3``.
-- **Tegen de bron:** CI haalt beide bestanden op de bron-commit op (``CONTRACT_BRON_DIR``) en zet
+- **Offline** (elke run): de sha256 van elke kopie is gelijk aan de vastgelegde waarde; de kop noemt ``contracts 1.4``.
+- **Tegen de bron:** CI haalt de bestanden op de bron-commit op (``CONTRACT_BRON_DIR``) en zet
   ``CONTRACT_BRON_VERPLICHT=1``: zonder bron faalt de test dan in plaats van over te slaan. Lokaal wordt de naastgelegen
   checkout ``../ai-server-manager`` gebruikt (``git show <commit>:<pad>``).
 """
@@ -25,10 +27,11 @@ from tests.conftest import REPO_ROOT
 DOCS = REPO_ROOT / "docs" / "platform-v2"
 BRON_REPO = "lvos04/ai-server-manager"
 #: commit in ai-server-manager (branch ccr-c133d7a0-kuz1cv) waarop beide bestanden de inhoud hieronder hebben
-BRON_COMMIT = "d392f5277490ba391c346b4b72e7f7a6d9546bc0"
+BRON_COMMIT = "59e30bf8adae4b8fb97fca3d98ae234c9efb7a0d"
 KOPIEEN = {
-    "PLATFORM_CONTRACTEN.md": "5dbb601184f58d9f3af0cd76b1b23f516454768ec17ca70b26cfc00ee6631102",
+    "PLATFORM_CONTRACTEN.md": "bdf7c0db1427988625d4f89861c96d92918142ce022102139a6945adb8f96c38",
     "CONTRACT_1.3_CONFORMITEIT.md": "b5ebba073a8fe8beb715d58e6760feae38e33ad445956d107e64840133dd7924",
+    "CONTRACT_1.4_CONFORMITEIT.md": "416fc2f6312eaa34c5e5d06d9ea2a0ff22ac92cb47759d4d5a35c3f20377bd22",
 }
 
 
@@ -42,20 +45,22 @@ def test_kopie_heeft_de_vastgelegde_sha256(naam: str) -> None:
     assert _sha(data) == KOPIEEN[naam], f"{naam} is lokaal gewijzigd of niet de vastgelegde versie (contract kop)"
 
 
-def test_kop_noemt_contract_1_3_en_de_eigenaar() -> None:
+def test_kop_noemt_contract_1_4_en_de_eigenaar() -> None:
     kop = (DOCS / "PLATFORM_CONTRACTEN.md").read_text(encoding="utf-8").splitlines()[:4]
-    assert any("`contracts 1.3`" in r for r in kop)
+    assert any("`contracts 1.4`" in r for r in kop)
     assert any("lvos04/ai-server-manager" in r for r in kop)
     lijst = (DOCS / "CONTRACT_1.3_CONFORMITEIT.md").read_text(encoding="utf-8")
     assert lijst.startswith("# Conformiteit met contract 1.3")
     # de punten van deze repo staan in de lijst die we volgen
     assert re.search(r"\| C1\.3-ZPA-01 \|", lijst) and re.search(r"\| C1\.3-ZPA-14 \|", lijst)
+    lijst14 = (DOCS / "CONTRACT_1.4_CONFORMITEIT.md").read_text(encoding="utf-8")
+    assert lijst14.startswith("# Conformiteit met contract 1.4") and "| C1.4-ALG-01 |" in lijst14
 
 
 def test_wijziging_in_een_kopie_wordt_herkend(tmp_path: Path) -> None:
     """Negatief: één byte anders → andere sha256 (de test hierboven zou falen)."""
     data = (DOCS / "PLATFORM_CONTRACTEN.md").read_bytes()
-    gewijzigd = data.replace(b"`contracts 1.3`", b"`contracts 1.4`", 1)
+    gewijzigd = data.replace(b"`contracts 1.4`", b"`contracts 1.5`", 1)
     assert gewijzigd != data and _sha(gewijzigd) != KOPIEEN["PLATFORM_CONTRACTEN.md"]
 
 

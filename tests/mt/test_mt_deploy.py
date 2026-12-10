@@ -83,8 +83,8 @@ def test_manifest_model_app_standaard_uit_zonder_egress_en_zonder_gpu() -> None:
 
 def test_manifest_strict_met_de_validator() -> None:
     """Met een validator die ``model_app`` kent (appstore-en-fork na dec0f37) is het manifest geldig zodra de digest er
-    is; zonder digest blijft precies ``model_app_digest_ontbreekt`` over. De gepinde validator van de CI kent
-    ``model_app`` nog niet; die pin ophogen is een orchestratiestap (skill contractkopie-pins), dus dan een skip."""
+    is; zonder digest blijft precies ``model_app_digest_ontbreekt`` over. De gepinde validator van de CI (6a2a22a) kent
+    ``model_app``; een validator die het veld niet kent is dus een fout, geen skip (G-35)."""
     tool = os.environ.get("JL_MANIFEST", "")
     if not tool:
         pytest.skip("validator van appstore-en-fork niet beschikbaar (JL_MANIFEST niet gezet)")
@@ -97,10 +97,7 @@ def test_manifest_strict_met_de_validator() -> None:
         )
     finally:
         tmp.unlink(missing_ok=True)
-    if "Onbekend veld 'model_app'" in met_digest.stdout:
-        pytest.skip(
-            "gepinde validator kent model_app nog niet; pin ophogen is een orchestratiestap (S-P5-103 open punt)"
-        )
+    assert "Onbekend veld 'model_app'" not in met_digest.stdout, "validator kent model_app niet: pin te oud"
     assert met_digest.returncode == 0 and "0 fout(en)" in met_digest.stdout, met_digest.stdout
     echt = subprocess.run(
         [tool, "validate", "--strict", str(MANIFEST_PATH)], capture_output=True, text=True, check=False

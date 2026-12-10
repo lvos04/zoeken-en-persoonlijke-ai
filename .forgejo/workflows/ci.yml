@@ -75,7 +75,7 @@ jobs:
           done
           curl -fsS --retry 4 -H "Authorization: token $BRON_TOKEN" -o "$RUNNER_TEMP/peil-bron/sjabloon.py" \
             "$raw/design/ontwerptaal/bouw/sjabloon.py?ref=$peil"
-          for f in PLATFORM_CONTRACTEN.md CONTRACT_1.3_CONFORMITEIT.md; do
+          for f in PLATFORM_CONTRACTEN.md CONTRACT_1.3_CONFORMITEIT.md CONTRACT_1.4_CONFORMITEIT.md; do
             curl -fsS --retry 4 -H "Authorization: token $BRON_TOKEN" -o "$RUNNER_TEMP/contract-bron/$f" \
               "$raw/docs/platform-v2/$f?ref=$contract"
           done
@@ -89,7 +89,7 @@ jobs:
       - name: Manifestvalidator ophalen uit appstore-en-fork
         env:
           BRON_TOKEN: ${{ secrets.BRON_LEESTOKEN }}
-          VALIDATOR_COMMIT: a994c2a51f45b81b2c48c6533b0ccf51ba857f5a
+          VALIDATOR_COMMIT: 6a2a22ad224035e7a7a20979a7d2016e7936722f
         run: |
           curl -fsS --retry 4 -H "Authorization: token $BRON_TOKEN" -o "$RUNNER_TEMP/validator.tar.gz" \
             "$GITHUB_SERVER_URL/api/v1/repos/leon/appstore-en-fork/archive/$VALIDATOR_COMMIT.tar.gz"
