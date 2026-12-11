@@ -6,6 +6,10 @@ Dienst van het **TrueNAS Home Platform V2**: de persoonlijke zoekmachine (**B07*
 — later — spraak/persoonlijke AI (**B15**). API-dienst met alleen een kleine Nederlandse statuspagina; alle schermen
 staan in de Hub-UI van `ai-server-manager`.
 
+**Installeren op TrueNAS** (gewoon Custom App-formulier, geen YAML): hoofdapp →
+[`deploy/truenas/CUSTOM_APP.md`](deploy/truenas/CUSTOM_APP.md) · optionele vertaalapp `mt` →
+[`deploy/mt/CUSTOM_APP.md`](deploy/mt/CUSTOM_APP.md). Details onder [Installeren](#installeren).
+
 **Stand (fase P0):** scaffold, koppelen met de Hub, connectorcontract en **B07-001 Bronselectie en toestemming**
 (lees-padenallowlist, consent-register met scopes, gebruikers-ACL vóór ranking, kinderprofiel-beperkingen, intrekken
 met gecontroleerde purge). Datamodel B07 + B15 staat in migratie 0001; de logica van B07-002…006 en B15 volgt in P5.
@@ -39,10 +43,23 @@ negatieve herkomsttests in Chromium; schermafdrukken in
 [`docs/screenshots/peil/statuspagina/`](docs/screenshots/peil/statuspagina/).
 
 ## Installeren
-Uitsluitend als **standaard TrueNAS Custom App** — zie [`deploy/truenas/CUSTOM_APP.md`](deploy/truenas/CUSTOM_APP.md)
-(image `ghcr.io/lvos04/zoeken-en-persoonlijke-ai`, poort 30450, opslag `/appdata`, shares optioneel als Read Only Host
-Path onder `/bronnen/<naam>`). Normaal installeert het platform de app zelf via de TrueNAS-API. Geen YAML, geen
-compose, geen terminal.
+Uitsluitend als **standaard TrueNAS Custom App** (het gewone formulier: geen YAML, geen compose, geen terminal).
+Normaal installeert het platform de apps zelf via de TrueNAS-API.
+
+| App | Installatie-instructies | Manifest |
+|---|---|---|
+| **zoeken-en-persoonlijke-ai** (hoofdapp) | [`deploy/truenas/CUSTOM_APP.md`](deploy/truenas/CUSTOM_APP.md) | [`deploy/manifest/zoeken-en-persoonlijke-ai.manifest.yaml`](deploy/manifest/zoeken-en-persoonlijke-ai.manifest.yaml) |
+| **mt** (optionele vertaalapp) | [`deploy/mt/CUSTOM_APP.md`](deploy/mt/CUSTOM_APP.md) | [`deploy/manifest/mt.manifest.yaml`](deploy/manifest/mt.manifest.yaml) |
+
+- **Hoofdapp:** image `ghcr.io/lvos04/zoeken-en-persoonlijke-ai`, poort 30450, opslag `/appdata`, shares optioneel als
+  Read Only Host Path onder `/bronnen/<naam>`.
+- **mt:** vertaalt Engels naar Nederlands (OPUS-MT via CTranslate2, alleen CPU) voor andere diensten van het platform.
+  Standaard uit; installeer hem alleen als je machinevertaling wilt. Het model zit in de image en wordt bij elke start
+  op sha256 gecontroleerd; de app downloadt niets en heeft geen uitgaand verkeer nodig. Image `ghcr.io/lvos04/mt`,
+  poort 30470, één kleine dataset op `/appdata` (alleen het API-geheim), geen omgevingsvariabelen. Ook `mt` installeer
+  je met het gewone TrueNAS Custom App-formulier. **NIET GEVALIDEERD op een echte NAS.**
+
+Vaste tag en digest per release staan in de CUSTOM_APP.md en het manifest van elke app; nooit `latest`.
 
 ## Ontwikkelen
 ```
@@ -62,8 +79,9 @@ met `read:repository` op beide bronrepo’s. Ontbreekt een bron, dan faalt de jo
 ## Documentatie
 - Keuzes: [`docs/adr/`](docs/adr/) · Testrapport: [`docs/TESTRAPPORT.md`](docs/TESTRAPPORT.md)
 - Pakketdocs, delta-matrix en bewijs: [`docs/platform-v2/`](docs/platform-v2/) (`EVIDENCE.json`, `DELTA_MATRIX.md`)
-- Manifest: [`deploy/manifest/zoeken-en-persoonlijke-ai.manifest.yaml`](deploy/manifest/zoeken-en-persoonlijke-ai.manifest.yaml)
-  (contract 1.3 §9, monitorplan op `/readyz`). De CI valideert het manifest met `jl-manifest validate --strict`.
+- Manifesten: [`deploy/manifest/zoeken-en-persoonlijke-ai.manifest.yaml`](deploy/manifest/zoeken-en-persoonlijke-ai.manifest.yaml)
+  en [`deploy/manifest/mt.manifest.yaml`](deploy/manifest/mt.manifest.yaml) (contract §9, monitorplan op `/readyz`).
+  De CI valideert de manifesten met `jl-manifest validate --strict`.
 
 ## Licentie
 
